@@ -79,6 +79,67 @@
                 deductions: [{ id: "d1", name: "差引項目A", amount: 0 }]
             };
 
+            const CAT_KEYS = ["weekday", "holiday", "special"];
+            const CAT_SHORT = { weekday: "w", holiday: "h", special: "s" };
+
+            function normalizeCatKey(raw){
+                if (!raw) return null;
+                if (raw === "w" || raw === "weekday") return "weekday";
+                if (raw === "h" || raw === "holiday") return "holiday";
+                if (raw === "s" || raw === "special") return "special";
+                return null;
+            }
+
+            // "YYYY-MM-DD" <-> "YYMMDD"
+            function packDateKey(isoStr){
+                const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!m) return String(isoStr);
+                const yy = m[1].slice(2);
+                return `${yy}${m[2]}${m[3]}`;
+            }
+
+            function unpackDateKey(k){
+                const s = String(k).trim();
+                if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+                if (/^\d{6}$/.test(s)) {
+                    const yy = +s.slice(0, 2);
+                    const yyyy = yy >= 70 ? 1900 + yy : 2000 + yy;
+                    return `${yyyy}-${s.slice(2, 4)}-${s.slice(4, 6)}`;
+                }
+                if (/^\d{8}$/.test(s)) {
+                    return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+                }
+                return s;
+            }
+
+            // "YYYY-M" <-> "YYMM"
+            function packPeriodKey(pk){
+                const m = String(pk).match(/^(\d{4})-(\d{1,2})$/);
+                if (!m) return String(pk);
+                return `${m[1].slice(2)}${String(+m[2]).padStart(2, "0")}`;
+            }
+
+            function unpackPeriodKey(k){
+                const s = String(k).trim();
+                const m1 = s.match(/^(\d{4})-(\d{1,2})$/);
+                if (m1) return `${m1[1]}-${+m1[2]}`;
+                if (/^\d{4}$/.test(s)) {
+                    const yy = +s.slice(0, 2);
+                    const yyyy = yy >= 70 ? 1900 + yy : 2000 + yy;
+                    return `${yyyy}-${+s.slice(2, 4)}`;
+                }
+                if (/^\d{6}$/.test(s)) {
+                    return `${s.slice(0, 4)}-${+s.slice(4, 6)}`;
+                }
+                return s;
+            }
+
+            function trimZeroTail(arr){
+                const copy = arr.slice();
+                while (copy.length > 0 && !copy[copy.length - 1]) copy.pop();
+                return copy;
+            }
+
             function getEffectiveRates(st, y = st.year, m = st.month){
                 const base = {
                     weekday: +(st.rates && st.rates.weekday) || 0,
@@ -88,30 +149,175 @@
                 const pk = `${y}-${m}`;
                 const pr = st.periodRates && st.periodRates[pk];
                 if (!pr || typeof pr !== "object") return base;
+                const pick = (k) => {
+                    const sk = CAT_SHORT[k];
+                    const raw = pr[k] !== undefined && pr[k] !== null ? pr[k] : pr[sk];
+                    return raw !== undefined && raw !== null ? Math.max(0, +raw || 0) : base[k];
+                };
                 return {
-                    weekday: pr.weekday !== undefined && pr.weekday !== null ? Math.max(0, +pr.weekday || 0) : base.weekday,
-                    holiday: pr.holiday !== undefined && pr.holiday !== null ? Math.max(0, +pr.holiday || 0) : base.holiday,
-                    special: pr.special !== undefined && pr.special !== null ? Math.max(0, +pr.special || 0) : base.special
+                    weekday: pick("weekday"),
+                    holiday: pick("holiday"),
+                    special: pick("special")
                 };
             }
 
             function hasCustomPeriodRate(st, y = st.year, m = st.month){
                 const pk = `${y}-${m}`;
                 const pr = st.periodRates && st.periodRates[pk];
-                return Boolean(pr && typeof pr === "object" && ("weekday" in pr || "holiday" in pr || "special" in pr));
+                if (!pr || typeof pr !== "object") return false;
+                const base = {
+                    weekday: +(st.rates && st.rates.weekday) || 0,
+                    holiday: +(st.rates && st.rates.holiday) || 0,
+                    special: +(st.rates && st.rates.special) || 0
+                };
+                return CAT_KEYS.some(k => {
+                    const sk = CAT_SHORT[k];
+                    const raw = pr[k] !== undefined && pr[k] !== null ? pr[k] : pr[sk];
+                    return raw !== undefined && raw !== null && Math.max(0, +raw || 0) !== base[k];
+                });
             }
 
             function setPeriodRateValue(st, y, m, catKey, val){
                 if (!st.periodRates || typeof st.periodRates !== "object") st.periodRates = {};
                 const pk = `${y}-${m}`;
                 const eff = getEffectiveRates(st, y, m);
-                st.periodRates[pk] = {
+                const nextVal = Math.max(0, parseInt(String(val).replace(/\D/g, ""), 10) || 0);
+                const next = {
                     weekday: eff.weekday,
                     holiday: eff.holiday,
                     special: eff.special,
-                    [catKey]: Math.max(0, parseInt(String(val).replace(/\D/g, ""), 10) || 0)
+                    [catKey]: nextVal
                 };
+                const base = {
+                    weekday: +(st.rates && st.rates.weekday) || 0,
+                    holiday: +(st.rates && st.rates.holiday) || 0,
+                    special: +(st.rates && st.rates.special) || 0
+                };
+                const diff = {};
+                let hasDiff = false;
+                CAT_KEYS.forEach(k => {
+                    if (next[k] !== base[k]) {
+                        diff[CAT_SHORT[k]] = next[k];
+                        hasDiff = true;
+                    }
+                });
+                if (hasDiff) st.periodRates[pk] = diff;
+                else delete st.periodRates[pk];
             }
+
+            function compactState(st){
+                const n = normalizeState(st);
+                const baseRates = {
+                    weekday: Math.max(0, +n.rates.weekday || 0),
+                    holiday: Math.max(0, +n.rates.holiday || 0),
+                    special: Math.max(0, +n.rates.special || 0)
+                };
+
+                const compactPeriodRates = {};
+                if (n.periodRates && typeof n.periodRates === "object") {
+                    Object.entries(n.periodRates).forEach(([pk, pr]) => {
+                        if (!pr || typeof pr !== "object") return;
+                        const diff = {};
+                        CAT_KEYS.forEach(k => {
+                            const sk = CAT_SHORT[k];
+                            const raw = pr[k] !== undefined && pr[k] !== null ? pr[k] : pr[sk];
+                            if (raw !== undefined && raw !== null) {
+                                const v = Math.max(0, +raw || 0);
+                                if (v !== baseRates[k]) diff[sk] = v;
+                            }
+                        });
+                        if (Object.keys(diff).length > 0) {
+                            compactPeriodRates[packPeriodKey(pk)] = diff;
+                        }
+                    });
+                }
+
+                const compactEntries = {};
+                if (n.entries && typeof n.entries === "object") {
+                    Object.entries(n.entries).forEach(([dateKey, ent]) => {
+                        if (!ent || typeof ent !== "object") return;
+                        const startVal = ent.start ? String(ent.start) : "";
+                        const endVal = ent.end ? String(ent.end) : "";
+                        const breakMin = ent.breakMin !== undefined && ent.breakMin !== null ? Math.max(0, +ent.breakMin || 0) : 60;
+                        const overrideType = normalizeCatKey(ent.overrideType);
+                        if (!startVal && !endVal && !overrideType) return;
+
+                        const timeRange = (startVal || endVal) ? `${startVal}-${endVal}` : "";
+                        const parts = [timeRange];
+                        if (overrideType) {
+                            parts.push(breakMin !== 60 ? String(breakMin) : "");
+                            parts.push(CAT_SHORT[overrideType]);
+                        } else if (breakMin !== 60) {
+                            parts.push(String(breakMin));
+                        }
+                        compactEntries[packDateKey(dateKey)] = parts.join(",");
+                    });
+                }
+
+                const compactManuals = {};
+                if (n.periodManuals && typeof n.periodManuals === "object") {
+                    Object.entries(n.periodManuals).forEach(([pk, pm]) => {
+                        if (!pm || typeof pm !== "object") return;
+                        const daysVal = Math.max(0, parseInt(pm.days, 10) || 0);
+                        const catArrs = CAT_KEYS.map(k => {
+                            const sk = CAT_SHORT[k];
+                            const src = (pm[k] && typeof pm[k] === "object") ? pm[k] : ((pm[sk] && typeof pm[sk] === "object") ? pm[sk] : {});
+                            return trimZeroTail([
+                                Math.max(0, +src.w || 0),
+                                Math.max(0, +src.o || 0),
+                                Math.max(0, +src.n || 0)
+                            ]);
+                        });
+                        const hasCat = catArrs.some(a => a.length > 0);
+                        if (daysVal > 0 || hasCat) {
+                            const row = [daysVal, ...catArrs];
+                            while (row.length > 1 && Array.isArray(row[row.length - 1]) && row[row.length - 1].length === 0) {
+                                row.pop();
+                            }
+                            compactManuals[packPeriodKey(pk)] = row;
+                        }
+                    });
+                }
+
+                const compactRanges = (n.specialRanges || []).map(r => [
+                    +r.startMonth,
+                    +r.startDay,
+                    +r.endMonth,
+                    +r.endDay
+                ]);
+
+                const compactDeductions = (n.deductions || []).filter(d => {
+                    const amt = Math.max(0, +d.amount || 0);
+                    return !(d.name === "差引項目A" && amt === 0);
+                }).map(d => [
+                    String(d.name || "差引項目"),
+                    Math.max(0, +d.amount || 0)
+                ]);
+
+                const out = {};
+                if (n.year !== tY) out.y = n.year;
+                if (n.month !== tM) out.m = n.month;
+                if (n.closingDay !== 10) out.cd = n.closingDay;
+                if (n.stepMin !== 10) out.sm = n.stepMin;
+                if (baseRates.weekday !== 1220 || baseRates.holiday !== 1320 || baseRates.special !== 1420) {
+                    const rShort = {};
+                    if (baseRates.weekday !== 1220) rShort.w = baseRates.weekday;
+                    if (baseRates.holiday !== 1320) rShort.h = baseRates.holiday;
+                    if (baseRates.special !== 1420) rShort.s = baseRates.special;
+                    out.rates = rShort;
+                }
+                if (Object.keys(compactPeriodRates).length > 0) out.pr = compactPeriodRates;
+                if (compactRanges.length > 0) out.sr = compactRanges;
+                if (Object.keys(compactEntries).length > 0) out.e = compactEntries;
+                if (Object.keys(compactManuals).length > 0) out.pm = compactManuals;
+                if (n.rateMode !== "auto") out.rm = n.rateMode;
+                if (+n.fixedRate !== 4.8) out.fr = +n.fixedRate;
+                if (compactDeductions.length > 0) out.dd = compactDeductions;
+
+                return out;
+            }
+
+            const serializeCompactJson = (st) => JSON.stringify(compactState(st));
 
             const hCache={};
 
@@ -264,28 +470,181 @@
                 return{cumPre,cumPost,cumDays,cumWork};
             }
 
+            function parseEntryItem(v){
+                if (typeof v === "string") {
+                    const parts = v.split(",");
+                    const range = parts[0] || "";
+                    const dashIdx = range.indexOf("-");
+                    const startVal = dashIdx >= 0 ? range.slice(0, dashIdx) : range;
+                    const endVal = dashIdx >= 0 ? range.slice(dashIdx + 1) : "";
+                    const breakMin = parts[1] !== undefined && parts[1] !== "" ? Math.max(0, +parts[1] || 0) : 60;
+                    const overrideType = normalizeCatKey(parts[2]);
+                    return {
+                        start: startVal ? String(startVal) : "",
+                        end: endVal ? String(endVal) : "",
+                        breakMin,
+                        overrideType
+                    };
+                }
+                if (v && typeof v === "object") {
+                    const sVal = v.start !== undefined ? v.start : v.st;
+                    const eVal = v.end !== undefined ? v.end : v.en;
+                    const bVal = v.breakMin !== undefined ? v.breakMin : v.b;
+                    const oVal = v.overrideType !== undefined ? v.overrideType : v.ot;
+                    return {
+                        start: sVal ? String(sVal) : "",
+                        end: eVal ? String(eVal) : "",
+                        breakMin: bVal !== undefined && bVal !== null ? Math.max(0, +bVal || 0) : 60,
+                        overrideType: normalizeCatKey(oVal)
+                    };
+                }
+                return null;
+            }
+
             function normalizeState(raw){
                 const baseDef = JSON.parse(JSON.stringify(DEF));
                 if(!raw || typeof raw !== "object") return baseDef;
-                const closingDay = normalizeClosingDay(raw.closingDay);
-                const stepMin = normalizeStepMin(raw.stepMin);
+
+                const rawYear = raw.year !== undefined ? raw.year : raw.y;
+                const rawMonth = raw.month !== undefined ? raw.month : raw.m;
+                const rawClosingDay = raw.closingDay !== undefined ? raw.closingDay : raw.cd;
+                const rawStepMin = raw.stepMin !== undefined ? raw.stepMin : raw.sm;
+                const rawPeriodRates = (raw.periodRates && typeof raw.periodRates === "object") ? raw.periodRates : ((raw.pr && typeof raw.pr === "object") ? raw.pr : {});
+                const rawEntries = (raw.entries && typeof raw.entries === "object") ? raw.entries : ((raw.e && typeof raw.e === "object") ? raw.e : {});
+                const rawPeriodManuals = (raw.periodManuals && typeof raw.periodManuals === "object") ? raw.periodManuals : ((raw.pm && typeof raw.pm === "object") ? raw.pm : {});
+                const rawSpecialRanges = Array.isArray(raw.specialRanges) ? raw.specialRanges : (Array.isArray(raw.sr) ? raw.sr : []);
+                const rawDeductions = Array.isArray(raw.deductions) ? raw.deductions : (Array.isArray(raw.dd) ? raw.dd : null);
+                const rawRateMode = raw.rateMode !== undefined ? raw.rateMode : raw.rm;
+                const rawFixedRate = raw.fixedRate !== undefined ? raw.fixedRate : raw.fr;
+
+                const closingDay = normalizeClosingDay(rawClosingDay);
+                const stepMin = normalizeStepMin(rawStepMin);
+
+                const rawRates = (raw.rates && typeof raw.rates === "object") ? raw.rates : {};
+                const normRates = {
+                    weekday: rawRates.weekday !== undefined ? Math.max(0, +rawRates.weekday || 0) : (rawRates.w !== undefined ? Math.max(0, +rawRates.w || 0) : baseDef.rates.weekday),
+                    holiday: rawRates.holiday !== undefined ? Math.max(0, +rawRates.holiday || 0) : (rawRates.h !== undefined ? Math.max(0, +rawRates.h || 0) : baseDef.rates.holiday),
+                    special: rawRates.special !== undefined ? Math.max(0, +rawRates.special || 0) : (rawRates.s !== undefined ? Math.max(0, +rawRates.s || 0) : baseDef.rates.special)
+                };
+
+                const normPeriodRates = {};
+                Object.entries(rawPeriodRates).forEach(([pkRaw, pr]) => {
+                    if (!pr || typeof pr !== "object") return;
+                    const pk = unpackPeriodKey(pkRaw);
+                    const item = {};
+                    CAT_KEYS.forEach(k => {
+                        const sk = CAT_SHORT[k];
+                        const v = pr[k] !== undefined && pr[k] !== null ? pr[k] : pr[sk];
+                        if (v !== undefined && v !== null) item[k] = Math.max(0, +v || 0);
+                    });
+                    if (Object.keys(item).length > 0) normPeriodRates[pk] = item;
+                });
+
+                const normEntries = {};
+                Object.entries(rawEntries).forEach(([kRaw, v]) => {
+                    const parsed = parseEntryItem(v);
+                    if (!parsed) return;
+                    normEntries[unpackDateKey(kRaw)] = parsed;
+                });
+
+                const normManuals = {};
+                Object.entries(rawPeriodManuals).forEach(([pkRaw, pm]) => {
+                    const pk = unpackPeriodKey(pkRaw);
+                    if (Array.isArray(pm)) {
+                        const toCat = (arr) => ({
+                            w: Math.max(0, +(Array.isArray(arr) && arr[0]) || 0),
+                            o: Math.max(0, +(Array.isArray(arr) && arr[1]) || 0),
+                            n: Math.max(0, +(Array.isArray(arr) && arr[2]) || 0)
+                        });
+                        normManuals[pk] = {
+                            days: Math.max(0, parseInt(pm[0], 10) || 0),
+                            weekday: toCat(pm[1]),
+                            holiday: toCat(pm[2]),
+                            special: toCat(pm[3])
+                        };
+                        return;
+                    }
+                    if (!pm || typeof pm !== "object") return;
+                    const dVal = pm.days !== undefined ? pm.days : pm.d;
+                    const pickCat = (k) => {
+                        const sk = CAT_SHORT[k];
+                        const src = (pm[k] && typeof pm[k] === "object") ? pm[k] : ((pm[sk] && typeof pm[sk] === "object") ? pm[sk] : {});
+                        return {
+                            w: Math.max(0, +src.w || 0),
+                            o: Math.max(0, +src.o || 0),
+                            n: Math.max(0, +src.n || 0)
+                        };
+                    };
+                    normManuals[pk] = {
+                        days: Math.max(0, parseInt(dVal, 10) || 0),
+                        weekday: pickCat("weekday"),
+                        holiday: pickCat("holiday"),
+                        special: pickCat("special")
+                    };
+                });
+
+                const normRanges = rawSpecialRanges.map((r, idx) => {
+                    if (Array.isArray(r)) {
+                        return {
+                            id: `sp_${idx}_${r[0]}_${r[1]}`,
+                            startMonth: +r[0],
+                            startDay: +r[1],
+                            endMonth: +r[2],
+                            endDay: +r[3]
+                        };
+                    }
+                    const sm = r.startMonth !== undefined ? r.startMonth : r.sm;
+                    const sd = r.startDay !== undefined ? r.startDay : r.sd;
+                    const em = r.endMonth !== undefined ? r.endMonth : r.em;
+                    const ed = r.endDay !== undefined ? r.endDay : r.ed;
+                    return {
+                        id: r.id || `sp_${idx}_${sm}_${sd}`,
+                        startMonth: +sm,
+                        startDay: +sd,
+                        endMonth: +em,
+                        endDay: +ed
+                    };
+                });
+
+                const normDeductions = rawDeductions && rawDeductions.length
+                    ? rawDeductions.map((d, idx) => {
+                        if (Array.isArray(d)) {
+                            return {
+                                id: `d_${idx}`,
+                                name: d[0] || "差引項目",
+                                amount: Math.max(0, +d[1] || 0)
+                            };
+                        }
+                        const nm = d.name !== undefined ? d.name : d.n;
+                        const am = d.amount !== undefined ? d.amount : d.a;
+                        return {
+                            id: d.id || `d_${idx}`,
+                            name: nm || "差引項目",
+                            amount: Math.max(0, +am || 0)
+                        };
+                    })
+                    : baseDef.deductions;
+
                 return {
                     ...baseDef,
-                    ...raw,
+                    year: rawYear !== undefined ? +rawYear : baseDef.year,
+                    month: rawMonth !== undefined ? +rawMonth : baseDef.month,
                     closingDay,
                     stepMin,
-                    rates: { ...baseDef.rates, ...(raw.rates || {}) },
-                    periodRates: raw.periodRates && typeof raw.periodRates === "object" ? raw.periodRates : {},
-                    specialRanges: Array.isArray(raw.specialRanges) ? raw.specialRanges : [],
-                    entries: raw.entries && typeof raw.entries === "object" ? raw.entries : {},
-                    periodManuals: raw.periodManuals && typeof raw.periodManuals === "object" ? raw.periodManuals : {},
-                    deductions: Array.isArray(raw.deductions) && raw.deductions.length ? raw.deductions : baseDef.deductions
+                    rates: normRates,
+                    periodRates: normPeriodRates,
+                    specialRanges: normRanges,
+                    entries: normEntries,
+                    periodManuals: normManuals,
+                    rateMode: rawRateMode === "fixed" ? "fixed" : "auto",
+                    fixedRate: rawFixedRate !== undefined ? Math.max(0, +rawFixedRate || 0) : baseDef.fixedRate,
+                    deductions: normDeductions
                 };
             }
 
             let appState=(()=>{try{const r=localStorage.getItem(STORAGE_KEY);if(!r)return JSON.parse(JSON.stringify(DEF));return normalizeState(JSON.parse(r));}catch(e){return JSON.parse(JSON.stringify(DEF));}})();
 
-            const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify(appState));}catch(e){}};
+            const save=()=>{try{localStorage.setItem(STORAGE_KEY,serializeCompactJson(appState));}catch(e){}};
             const note=(m,center=false)=>{toast={msg:m,center};render();clearTimeout(tTimer);tTimer=setTimeout(()=>{toast=null;render();},2200);};
             const fixSel=()=>{const ds=pDates(appState.year,appState.month,appState.closingDay);if(!ds.some(d=>d.iso===selIso))selIso=ds.at(0).iso;};
 
@@ -319,7 +678,7 @@
 
             async function triggerSave(){
                 save();
-                const jsonStr = JSON.stringify(appState);
+                const jsonStr = serializeCompactJson(appState);
                 bkTxt = jsonStr;
                 try {
                     await copyJsonToClipboard(jsonStr);
@@ -341,7 +700,7 @@
                     appState = normalizeState(parsed);
                     save();
                     restoreJsonInput = "";
-                    bkTxt = trimmed;
+                    bkTxt = serializeCompactJson(appState);
                     fixSel();
                     render();
                     note("復元しました");
@@ -359,7 +718,7 @@
                 restoreJsonInput = "";
                 spF = { sm: "", sd: "", em: "", ed: "", id: null };
                 try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    localStorage.setItem(STORAGE_KEY, serializeCompactJson(appState));
                 } catch (e) {}
                 fixSel();
                 if (pDates(appState.year, appState.month, appState.closingDay).some(d => d.iso === todayIso)) {
@@ -644,7 +1003,7 @@
                     }
                     const bk=el("div","bg-slate-50/90 border border-slate-200/80 rounded-xl p-2.5 flex flex-col gap-1.5"),br=el("div","flex gap-1.5");
                     const bi=el("input","w-full text-[10px] bg-white border border-slate-200 rounded-lg px-2 py-1 outline-none","",{type:"text",placeholder:"JSONデータを貼り付けて復元",value:bkTxt});bi.oninput=e=>bkTxt=e.target.value;
-                    const bExp=el("button","flex-1 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold","JSONをコピー",{type:"button"});bExp.onclick=async()=>{bkTxt=JSON.stringify(appState);try{await copyJsonToClipboard(bkTxt);note("JSONをコピーしました");}catch(e){render();note("下の欄にJSONを出力しました");}};
+                    const bExp=el("button","flex-1 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-bold","JSONをコピー",{type:"button"});bExp.onclick=async()=>{bkTxt=serializeCompactJson(appState);try{await copyJsonToClipboard(bkTxt);note("JSONをコピーしました");}catch(e){render();note("下の欄にJSONを出力しました");}};
                     const bImp=el("button","flex-1 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 text-[11px] font-bold","貼り付けて復元",{type:"button"});bImp.onclick=()=>{executeRestore(bkTxt);};
                     br.append(bExp,bImp);bk.append(el("div","text-[11px] font-bold text-slate-700","JSONバックアップ & 復元"),br,bi);box.append(spB,bk);
                 }
