@@ -715,7 +715,7 @@
                     inp.onfocus = e => e.target.select(); inp.onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
                     inp.onblur = e => { const v = e.target.value.trim(); if (!v) { updEnt({ [k]: "" }); return; } const n = normTime(v); n ? updEnt({ [k]: n }) : render(); };
                     manZone.append(inp);
-                    const ic = el("button", `w-9 shrink-0 border-l border-slate-200 flex items-center justify-center text-xs transition-colors ${isOpen ? "bg-blue-100/80 text-blue-700" : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70 active:bg-slate-200"}`, "🕒", { type: "button", title: "時刻ピッカーを開く" });
+                    const ic = el("button", `w-9 shrink-0 border-l border-slate-200 flex items-center justify-center text-xs transition-colors ${isOpen ? "bg-blue-100/80 text-blue-700" : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70 active:bg-slate-200"}`, "🕒︎", { type: "button", title: "時刻ピッカーを開く" });
                     ic.onclick = () => { openDD = openDD === k ? null : k; render(); };
                     bx.append(manZone, ic); w.append(bx); if (isOpen) w.append(buildTimeDD(k, sEnt[k] || defT)); g3.append(w);
                 });
