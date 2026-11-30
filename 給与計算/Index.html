@@ -70,6 +70,7 @@
                 closingDay: 10,
                 stepMin: 10,
                 rates: { weekday: 1220, holiday: 1320, special: 1420 },
+                periodRates: {},
                 specialRanges: [],
                 entries: {},
                 periodManuals: {},
@@ -77,6 +78,40 @@
                 fixedRate: 4.8,
                 deductions: [{ id: "d1", name: "差引項目A", amount: 0 }]
             };
+
+            function getEffectiveRates(st, y = st.year, m = st.month){
+                const base = {
+                    weekday: +(st.rates && st.rates.weekday) || 0,
+                    holiday: +(st.rates && st.rates.holiday) || 0,
+                    special: +(st.rates && st.rates.special) || 0
+                };
+                const pk = `${y}-${m}`;
+                const pr = st.periodRates && st.periodRates[pk];
+                if (!pr || typeof pr !== "object") return base;
+                return {
+                    weekday: pr.weekday !== undefined && pr.weekday !== null ? Math.max(0, +pr.weekday || 0) : base.weekday,
+                    holiday: pr.holiday !== undefined && pr.holiday !== null ? Math.max(0, +pr.holiday || 0) : base.holiday,
+                    special: pr.special !== undefined && pr.special !== null ? Math.max(0, +pr.special || 0) : base.special
+                };
+            }
+
+            function hasCustomPeriodRate(st, y = st.year, m = st.month){
+                const pk = `${y}-${m}`;
+                const pr = st.periodRates && st.periodRates[pk];
+                return Boolean(pr && typeof pr === "object" && ("weekday" in pr || "holiday" in pr || "special" in pr));
+            }
+
+            function setPeriodRateValue(st, y, m, catKey, val){
+                if (!st.periodRates || typeof st.periodRates !== "object") st.periodRates = {};
+                const pk = `${y}-${m}`;
+                const eff = getEffectiveRates(st, y, m);
+                st.periodRates[pk] = {
+                    weekday: eff.weekday,
+                    holiday: eff.holiday,
+                    special: eff.special,
+                    [catKey]: Math.max(0, parseInt(String(val).replace(/\D/g, ""), 10) || 0)
+                };
+            }
 
             const hCache={};
 
@@ -186,8 +221,9 @@
             function sumPeriod(y, m, st) {
                 const cd = normalizeClosingDay(st.closingDay);
                 const step = normalizeStepMin(st.stepMin);
+                const effRates = getEffectiveRates(st, y, m);
                 const dates = pDates(y, m, cd), cats = { weekday: { l: "平日", c: 0, w: 0, o: 0, n: 0, t: 0 }, holiday: { l: "土日祝", c: 0, w: 0, o: 0, n: 0, t: 0 }, special: { l: "特異日", c: 0, w: 0, o: 0, n: 0, t: 0 } };
-                dates.forEach(it => { const e = st.entries[it.iso], inf = dayInfo(it.y, it.m, it.d, e, st.specialRanges), dm = calcDay(e, +st.rates[inf.app] || 0, step); if (dm.valid) { const c = cats[inf.app]; c.c++; c.w += dm.workMin; c.o += dm.overMin; c.n += dm.nightMin; } });
+                dates.forEach(it => { const e = st.entries[it.iso], inf = dayInfo(it.y, it.m, it.d, e, st.specialRanges), dm = calcDay(e, +effRates[inf.app] || 0, step); if (dm.valid) { const c = cats[inf.app]; c.c++; c.w += dm.workMin; c.o += dm.overMin; c.n += dm.nightMin; } });
                 const pm = (st.periodManuals && st.periodManuals[`${y}-${m}`]) || null;
                 let mDays = 0;
                 if (pm) {
@@ -201,7 +237,7 @@
                     });
                 }
                 "weekday,holiday,special".split(",").forEach(k => {
-                    const c = cats[k], r = +st.rates[k] || 0;
+                    const c = cats[k], r = +effRates[k] || 0;
                     const baseAmt = Math.ceil(Number(((c.w / 60) * r).toFixed(6)));
                     const overAmt = Math.ceil(Number(((c.o / 60) * r * 1.25).toFixed(6)));
                     const nightAmt = Math.ceil(Number(((c.n / 60) * r * 1.25).toFixed(6)));
@@ -239,6 +275,7 @@
                     closingDay,
                     stepMin,
                     rates: { ...baseDef.rates, ...(raw.rates || {}) },
+                    periodRates: raw.periodRates && typeof raw.periodRates === "object" ? raw.periodRates : {},
                     specialRanges: Array.isArray(raw.specialRanges) ? raw.specialRanges : [],
                     entries: raw.entries && typeof raw.entries === "object" ? raw.entries : {},
                     periodManuals: raw.periodManuals && typeof raw.periodManuals === "object" ? raw.periodManuals : {},
@@ -424,6 +461,29 @@
             const updEnt=p=>{appState.entries[selIso]={...(appState.entries[selIso]||{start:"",end:"",breakMin:60,overrideType:null}),...p};save();render();};
             document.addEventListener("pointerdown",e=>{if(openDD&&!e.target.closest("[data-dd]")){openDD=null;render();}});
             const el=(tag,cls="",txt="",at={})=>{const d=document.createElement(tag);if(cls)d.className=cls;if(txt!=="")d.textContent=txt;Object.entries(at).forEach(([k,v])=>d.setAttribute(k,v));return d;};
+            function createClockIcon(cls = "w-4 h-4"){
+                const svgNS = "http://www.w3.org/2000/svg";
+                const svg = document.createElementNS(svgNS, "svg");
+                svg.setAttribute("viewBox", "0 0 24 24");
+                svg.setAttribute("fill", "none");
+                svg.setAttribute("stroke", "currentColor");
+                svg.setAttribute("stroke-width", "2");
+                svg.setAttribute("stroke-linecap", "round");
+                svg.setAttribute("stroke-linejoin", "round");
+                svg.setAttribute("class", cls);
+                svg.setAttribute("aria-hidden", "true");
+
+                const circle = document.createElementNS(svgNS, "circle");
+                circle.setAttribute("cx", "12");
+                circle.setAttribute("cy", "12");
+                circle.setAttribute("r", "9");
+
+                const hands = document.createElementNS(svgNS, "path");
+                hands.setAttribute("d", "M12 7v5l3 2");
+
+                svg.append(circle, hands);
+                return svg;
+            }
             function buildTimeDD(t,cur){
                 const step = normalizeStepMin(appState.stepMin);
                 const p=cur.split(":"),ch=p.length===2?+p.at(0):9,cm=p.length===2?+p.at(1):0;
@@ -465,17 +525,57 @@
 
             function buildPanel(sum){
                 const rec = calcRecords(appState);
+                const effRates = getEffectiveRates(appState, appState.year, appState.month);
+                const customRate = hasCustomPeriodRate(appState, appState.year, appState.month);
                 const box=el("div","flex flex-col gap-2.5"),top=el("div","flex items-center justify-between");
                 top.append(el("h2","text-sm font-bold text-slate-900",actPanel==="rates"?"¥":actPanel==="percent"?"調整率・差引項目":"内訳"),el("button","w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-xs font-bold","×",{type:"button"}));
                 top.lastChild.onclick=clsPanel;box.append(top);
                 if(actPanel==="rates"){
+                    const mRateBox = el("div", "bg-slate-50/90 border border-slate-200/80 rounded-xl p-2.5 flex flex-col gap-2");
+                    const mRateHd = el("div", "flex items-center justify-between gap-2");
+                    const mRateTitleW = el("div", "flex items-center gap-1.5");
+                    mRateTitleW.append(
+                        el("span", "text-xs font-bold text-slate-800", `${appState.month}月期の時給`),
+                        el("span", `text-[10px] font-bold px-1.5 py-0.5 rounded ${customRate ? "bg-blue-100 text-blue-700" : "bg-slate-200/80 text-slate-600"}`, customRate ? "月別設定中" : "基本時給適用")
+                    );
+                    mRateHd.append(mRateTitleW);
+                    if (customRate) {
+                        const clrBtn = el("button", "text-[10px] font-bold text-rose-500 hover:underline", "基本時給に戻す", { type: "button" });
+                        clrBtn.onclick = () => {
+                            if (appState.periodRates) delete appState.periodRates[`${appState.year}-${appState.month}`];
+                            save();
+                            render();
+                        };
+                        mRateHd.append(clrBtn);
+                    }
+                    mRateBox.append(mRateHd);
+
                     const g=el("div","grid grid-cols-3 gap-2");
                     [["weekday","平日","border-l-slate-400","text-slate-600"],["holiday","土日祝","border-l-blue-500","text-blue-600"],["special","特異日","border-l-purple-500","text-purple-600"]].forEach(([k,l,b,c])=>{
-                        const card=el("div",`bg-slate-50 border border-slate-200 border-l-4 ${b} rounded-xl p-2`),inp=el("input","w-full text-right text-xs font-bold tabular-nums bg-transparent outline-none","",{type:"text",inputmode:"numeric",value:appState.rates[k]});
-                        inp.onfocus=e=>e.target.select();inp.onchange=e=>{appState.rates[k]=Math.max(0,parseInt(e.target.value.replace(/\D/g,""),10)||0);save();render();};
+                        const card=el("div",`bg-white border border-slate-200 border-l-4 ${b} rounded-xl p-2`),inp=el("input","w-full text-right text-xs font-bold tabular-nums bg-transparent outline-none","",{type:"text",inputmode:"numeric",value:effRates[k]});
+                        inp.onfocus=e=>e.target.select();inp.onchange=e=>{setPeriodRateValue(appState, appState.year, appState.month, k, e.target.value);save();render();};
                         card.append(el("div",`text-[10px] font-bold ${c} mb-1`,l),inp);g.append(card);
                     });
-                    box.append(g);
+                    mRateBox.append(g);
+                    box.append(mRateBox);
+
+                    const baseRateBox = el("div", "bg-slate-50/70 border border-slate-200/70 rounded-xl p-2.5 flex flex-col gap-1.5");
+                    baseRateBox.append(el("div", "text-[11px] font-bold text-slate-600", "共通の基本時給（未設定月の基準）"));
+                    const bg3 = el("div", "grid grid-cols-3 gap-2");
+                    [["weekday","平日","text-slate-600"],["holiday","土日祝","text-blue-600"],["special","特異日","text-purple-600"]].forEach(([k,l,c])=>{
+                        const bCard = el("div", "bg-white border border-slate-200/90 rounded-lg px-2 py-1.5");
+                        const bInp = el("input", "w-full text-right text-xs font-bold tabular-nums text-slate-700 bg-transparent outline-none", "", { type: "text", inputmode: "numeric", value: appState.rates[k] });
+                        bInp.onfocus = e => e.target.select();
+                        bInp.onchange = e => {
+                            appState.rates[k] = Math.max(0, parseInt(e.target.value.replace(/\D/g, ""), 10) || 0);
+                            save();
+                            render();
+                        };
+                        bCard.append(el("div", `text-[10px] font-bold ${c} mb-0.5`, l), bInp);
+                        bg3.append(bCard);
+                    });
+                    baseRateBox.append(bg3);
+                    box.append(baseRateBox);
 
                     const ruleB = el("div", "bg-slate-50/90 border border-slate-200/80 rounded-xl p-2.5 flex flex-col gap-2");
                     ruleB.append(el("div", "text-xs font-bold text-slate-700", "締め日・時間刻み設定"));
@@ -627,9 +727,10 @@
                 root.innerHTML = "";
                 panelEls = null;
                 const sum = sumPeriod(appState.year, appState.month, appState), rec = calcRecords(appState);
+                const effRates = getEffectiveRates(appState, appState.year, appState.month);
                 const sp = selIso.split("-").map(Number), sY = sp.at(0), sM = sp.at(1), sD = sp.at(2);
                 const sEnt = appState.entries[selIso] || { start: "", end: "", breakMin: 60, overrideType: null };
-                const sInf = dayInfo(sY, sM, sD, sEnt, appState.specialRanges), sMet = calcDay(sEnt, +appState.rates[sInf.app] || 0, appState.stepMin);
+                const sInf = dayInfo(sY, sM, sD, sEnt, appState.specialRanges), sMet = calcDay(sEnt, +effRates[sInf.app] || 0, appState.stepMin);
                 const hd = el("header", "sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80 px-3 py-2.5 flex items-center justify-between");
                 const yB = el("div", "flex items-center gap-1 bg-slate-100 rounded-full px-1.5 py-0.5 border border-slate-200/70");
                 const py = el("button", "w-6 h-6 text-slate-600 text-xs font-bold", "<", { type: "button" }); py.onclick = () => chgY(-1);
@@ -681,7 +782,7 @@
                 const gr = el("div", "grid grid-cols-7 gap-1.5"), f0 = sum.dates.at(0), blanks = new Date(f0.y, f0.m - 1, f0.d).getDay();
                 for (let i = 0; i < blanks; i++) gr.append(el("div", "h-[54px]"));
                 sum.dates.forEach((dO, idx) => {
-                    const ent = appState.entries[dO.iso], inf = dayInfo(dO.y, dO.m, dO.d, ent, appState.specialRanges), dm = calcDay(ent, +appState.rates[inf.app] || 0, appState.stepMin), sel = dO.iso === selIso;
+                    const ent = appState.entries[dO.iso], inf = dayInfo(dO.y, dO.m, dO.d, ent, appState.specialRanges), dm = calcDay(ent, +effRates[inf.app] || 0, appState.stepMin), sel = dO.iso === selIso;
                     const bg = sel ? "bg-sky-200/75 border-blue-400 ring-1 ring-blue-300/60" : inf.spBadge ? "bg-purple-50/85 border-purple-200/80" : (inf.dow === 0 || inf.hol) ? "bg-rose-50/85 border-rose-200/80" : inf.dow === 6 ? "bg-sky-50/85 border-sky-200/80" : "bg-white border-slate-200/90";
                     const dc = sel ? "text-blue-950 font-bold" : (inf.dow === 0 || inf.hol) ? "text-rose-600" : inf.dow === 6 ? "text-sky-600" : "text-slate-700";
                     const cell = el("button", `h-[54px] rounded-xl border p-1 flex flex-col justify-between text-left transition-colors ${bg}`, "", { type: "button" });
@@ -715,7 +816,8 @@
                     inp.onfocus = e => e.target.select(); inp.onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
                     inp.onblur = e => { const v = e.target.value.trim(); if (!v) { updEnt({ [k]: "" }); return; } const n = normTime(v); n ? updEnt({ [k]: n }) : render(); };
                     manZone.append(inp);
-                    const ic = el("button", `w-9 shrink-0 border-l border-slate-200 flex items-center justify-center text-xs transition-colors ${isOpen ? "bg-blue-100/80 text-blue-700" : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70 active:bg-slate-200"}`, "🕒︎", { type: "button", title: "時刻ピッカーを開く" });
+                    const ic = el("button", `w-9 shrink-0 border-l border-slate-200 flex items-center justify-center transition-colors ${isOpen ? "bg-blue-100/80 text-blue-700" : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70 active:bg-slate-200"}`, "", { type: "button", title: "時刻ピッカーを開く", "aria-label": "時刻ピッカーを開く" });
+                    ic.append(createClockIcon("w-4 h-4"));
                     ic.onclick = () => { openDD = openDD === k ? null : k; render(); };
                     bx.append(manZone, ic); w.append(bx); if (isOpen) w.append(buildTimeDD(k, sEnt[k] || defT)); g3.append(w);
                 });
@@ -727,13 +829,13 @@
                 const cw = el("div", "relative w-full", "", { "data-dd": "1" }); cw.append(el("label", "block text-[10px] font-bold text-slate-500 mb-1", "適用区分"));
                 const bCol = sInf.app === "weekday" ? "border-l-slate-400" : sInf.app === "holiday" ? "border-l-blue-500" : "border-l-purple-500";
                 const cBtn = el("button", `w-full h-9 bg-white border border-slate-200 border-l-4 ${bCol} rounded-xl px-3 flex items-center justify-between text-xs font-bold text-slate-800 tabular-nums`, "", { type: "button" });
-                cBtn.append(el("span", "", `${cLbl} (${appState.rates[sInf.app]})`), el("span", "text-slate-400 text-[10px]", openDD === "cat" ? "▲" : "▼"));
+                cBtn.append(el("span", "", `${cLbl} (${effRates[sInf.app]})`), el("span", "text-slate-400 text-[10px]", openDD === "cat" ? "▲" : "▼"));
                 cBtn.onclick = () => { openDD = openDD === "cat" ? null : "cat"; render(); }; cw.append(cBtn);
                 if (openDD === "cat") {
                     const menu = el("div", "absolute top-full left-0 right-0 mt-1 z-40 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden");
                     [["weekday", "平日", "border-l-slate-400"], ["holiday", "土日祝", "border-l-blue-500"], ["special", "特異日", "border-l-purple-500"]].forEach(([k, l, bc]) => {
                         const it = el("button", `w-full px-3 py-2 text-left text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border-l-4 ${bc} border-b last:border-b-0 border-slate-100 flex items-center justify-between tabular-nums`, "", { type: "button" });
-                        it.append(el("span", "", `${l} (${appState.rates[k]})`)); if (sInf.app === k) it.append(el("span", "text-blue-600 text-[11px]", "✓"));
+                        it.append(el("span", "", `${l} (${effRates[k]})`)); if (sInf.app === k) it.append(el("span", "text-blue-600 text-[11px]", "✓"));
                         it.onclick = () => { openDD = null; updEnt({ overrideType: k }); }; menu.append(it);
                     }); cw.append(menu);
                 }
