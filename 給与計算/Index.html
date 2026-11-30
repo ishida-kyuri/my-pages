@@ -123,7 +123,15 @@
                     if(!isNaN(p[0])&&!isNaN(p[1])&&p[0]>=0&&p[1]>=0&&p[1]<=59)return p[0]*60+p[1];
                     return 0;
                 }
-                const n=parseInt(s.replace(/\D/g,""),10);
+                const g=s.replace(/\D/g,"");
+                if(!g)return 0;
+                if(g.length>=3){
+                    const h=parseInt(g.slice(0,-2),10);
+                    const m=parseInt(g.slice(-2),10);
+                    if(!isNaN(h)&&!isNaN(m)&&m<=59)return h*60+m;
+                    return 0;
+                }
+                const n=parseInt(g,10);
                 return isNaN(n)?0:Math.max(0,n);
             }
 
@@ -208,27 +216,15 @@
             }
 
             function calcRecords(st){
-                const cd = normalizeClosingDay(st.closingDay);
-                const ks=new Set();
-                Object.entries(st.entries).forEach(([k,e])=>{
-                    if(!e||!e.start||!e.end)return;
-                    ks.add(periodKeyOfIso(k, cd));
-                });
-                if(st.periodManuals){
-                    Object.entries(st.periodManuals).forEach(([pk,pm])=>{
-                        if(!pm)return;
-                        const hasVal=(+pm.days||0)>0||["weekday","holiday","special"].some(k=>pm[k]&&((+pm[k].w||0)>0||(+pm[k].o||0)>0||(+pm[k].n||0)>0));
-                        if(hasVal)ks.add(pk);
-                    });
-                }
+                const targetYear = Number(st.year);
                 let cumPre=0, cumPost=0, cumDays=0, cumWork=0;
-                ks.forEach(p=>{
-                    const q=p.split("-").map(Number),s=sumPeriod(q.at(0),q.at(1),st);
+                for(let m=1; m<=12; m++){
+                    const s=sumPeriod(targetYear, m, st);
                     cumPre+=s.pre;
                     cumPost+=s.post;
                     cumDays+=s.tc;
                     cumWork+=s.tw;
-                });
+                }
                 return{cumPre,cumPost,cumDays,cumWork};
             }
 
@@ -566,13 +562,13 @@
                     g.append(c1,c2);
 
                     const r2 = el("section", "grid grid-cols-2 gap-2");
-                    [["累計調整前合計", rec.cumPre.toLocaleString()], ["累計調整後合計", rec.cumPost.toLocaleString()]].forEach(([l, v]) => {
+                    [["年間累計調整前合計", rec.cumPre.toLocaleString()], ["年間累計調整後合計", rec.cumPost.toLocaleString()]].forEach(([l, v]) => {
                         const c = el("div", "bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 py-1.5 flex items-center justify-between text-[11px] font-bold tabular-nums");
                         c.append(el("span", "text-slate-500", l), el("span", "text-slate-900", v));
                         r2.append(c);
                     });
                     const r3 = el("section", "grid grid-cols-2 gap-2");
-                    [["累計出勤日数", `${rec.cumDays}日`], ["累計出勤総時間", fmtM(rec.cumWork)]].forEach(([l, v]) => {
+                    [["年間累計出勤日数", `${rec.cumDays}日`], ["年間累計総出勤時間", fmtM(rec.cumWork)]].forEach(([l, v]) => {
                         const c = el("div", "bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 py-1.5 flex items-center justify-between text-[11px] font-bold tabular-nums");
                         c.append(el("span", "text-slate-500", l), el("span", "text-slate-900", v));
                         r3.append(c);
@@ -710,13 +706,18 @@
                 form.append(fTop);
                 const g3 = el("div", "grid grid-cols-3 gap-2");
                 [["start", "開始", "9:00"], ["end", "終了", "18:00"]].forEach(([k, l, defT]) => {
-                    const w = el("div", "relative w-full", "", { "data-dd": "1" }); w.append(el("label", "block text-[10px] font-bold text-slate-500 mb-1", l));
-                    const bx = el("div", "w-full h-9 bg-white border border-slate-200 rounded-xl pl-2 pr-0.5 flex items-center justify-between overflow-hidden");
+                    const isOpen = openDD === k;
+                    const w = el("div", "relative w-full", "", { "data-dd": "1" });
+                    w.append(el("label", "block text-[10px] font-bold text-slate-500 mb-1", l));
+                    const bx = el("div", `w-full h-9 border rounded-xl flex items-stretch justify-between overflow-hidden transition-colors ${isOpen ? "border-blue-400 ring-1 ring-blue-300/50" : "border-slate-200"}`);
+                    const manZone = el("div", "flex-1 min-w-0 bg-white px-2 flex items-center");
                     const inp = el("input", "w-full min-w-0 text-xs font-bold tabular-nums text-slate-900 bg-transparent outline-none", "", { type: "text", inputmode: "numeric", placeholder: "--:--", value: sEnt[k] || "" });
                     inp.onfocus = e => e.target.select(); inp.onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
                     inp.onblur = e => { const v = e.target.value.trim(); if (!v) { updEnt({ [k]: "" }); return; } const n = normTime(v); n ? updEnt({ [k]: n }) : render(); };
-                    const ic = el("button", "h-full px-2 flex items-center justify-center text-slate-400 hover:text-slate-600 active:bg-slate-100 rounded-r-xl shrink-0 text-xs", "🕒", { type: "button" }); ic.onclick = () => { openDD = openDD === k ? null : k; render(); };
-                    bx.append(inp, ic); w.append(bx); if (openDD === k) w.append(buildTimeDD(k, sEnt[k] || defT)); g3.append(w);
+                    manZone.append(inp);
+                    const ic = el("button", `w-9 shrink-0 border-l border-slate-200 flex items-center justify-center text-xs transition-colors ${isOpen ? "bg-blue-100/80 text-blue-700" : "bg-slate-100/90 text-slate-600 hover:bg-slate-200/70 active:bg-slate-200"}`, "🕒", { type: "button", title: "時刻ピッカーを開く" });
+                    ic.onclick = () => { openDD = openDD === k ? null : k; render(); };
+                    bx.append(manZone, ic); w.append(bx); if (isOpen) w.append(buildTimeDD(k, sEnt[k] || defT)); g3.append(w);
                 });
                 const bw = el("div", "w-full"); bw.append(el("label", "block text-[10px] font-bold text-slate-500 mb-1", "休み"));
                 const bbx = el("div", "w-full h-9 bg-white border border-slate-200 rounded-xl px-2.5 flex items-center");
@@ -790,6 +791,7 @@
                             const valMin = (curPm[k] && curPm[k][f]) || 0;
                             const inp = el("input", "w-full h-8 text-center text-xs font-bold tabular-nums bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-blue-400", "", {
                                 type: "text",
+                                inputmode: "numeric",
                                 placeholder: "0:00",
                                 value: valMin > 0 ? fmtM(valMin) : ""
                             });
@@ -803,7 +805,7 @@
                         });
                         tbl.append(r);
                     });
-                    tbl.append(el("div", "text-[10px] text-slate-400 text-right", "※「12:30」または分数「750」で入力可"));
+                    tbl.append(el("div", "text-[10px] text-slate-400 text-right", "※「900」→9:00、「4550」→45:50 で自動変換"));
                     mBox.append(tbl);
                 }
                 mn.append(mBox);
@@ -812,15 +814,15 @@
                 [["調整前合計", sum.pre.toLocaleString(), "bg-slate-100/90 border-slate-200/80", "text-slate-500", "text-slate-900"], ["調整率・差引項目", "-" + sum.tDed.toLocaleString(), "bg-slate-100/90 border-slate-200/80", "text-rose-500", "text-rose-600"], ["調整後合計", sum.post.toLocaleString(), "bg-sky-50/90 border-sky-200/80", "text-blue-600", "text-blue-600"]].forEach(([t, v, bg, lc, vc]) => {
                     const c = el("div", `${bg} border rounded-2xl py-2.5 px-2 text-center cursor-default`); c.append(el("div", `text-[10px] font-bold ${lc} mb-0.5`, t), el("div", `text-sm font-bold ${vc} tabular-nums`, v)); s3.append(c);
                 });
-                const ft = el("footer", "pt-1 px-1 flex items-center justify-between text-xs font-bold text-slate-600 tabular-nums"); ft.append(el("span", "", `出勤日数: ${sum.tc}日`), el("span", "", `出勤総時間: ${fmtM(sum.tw)}`));
+                const ft = el("footer", "pt-1 px-1 flex items-center justify-between text-xs font-bold text-slate-600 tabular-nums"); ft.append(el("span", "", `月間出勤日数: ${sum.tc}日`), el("span", "", `月間出勤総時間: ${fmtM(sum.tw)}`));
                 const r2 = el("section", "grid grid-cols-2 gap-2");
-                [["累計調整前合計", rec.cumPre.toLocaleString()], ["累計調整後合計", rec.cumPost.toLocaleString()]].forEach(([l, v]) => {
+                [["年間累計調整前合計", rec.cumPre.toLocaleString()], ["年間累計調整後合計", rec.cumPost.toLocaleString()]].forEach(([l, v]) => {
                     const c = el("div", "bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 py-1.5 flex items-center justify-between text-[11px] font-bold tabular-nums");
                     c.append(el("span", "text-slate-500", l), el("span", "text-slate-900", v));
                     r2.append(c);
                 });
                 const r3 = el("section", "grid grid-cols-2 gap-2");
-                [["累計出勤日数", `${rec.cumDays}日`], ["累計出勤総時間", fmtM(rec.cumWork)]].forEach(([l, v]) => {
+                [["年間累計出勤日数", `${rec.cumDays}日`], ["年間累計総出勤時間", fmtM(rec.cumWork)]].forEach(([l, v]) => {
                     const c = el("div", "bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 py-1.5 flex items-center justify-between text-[11px] font-bold tabular-nums");
                     c.append(el("span", "text-slate-500", l), el("span", "text-slate-900", v));
                     r3.append(c);
