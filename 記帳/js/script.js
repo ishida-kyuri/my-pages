@@ -721,6 +721,32 @@
     renderTaxButtons();
   }
 
+  function syncSheetWithKeyboard() {
+    const backdrop = document.getElementById('addSheetBackdrop');
+    if (!backdrop || backdrop.classList.contains('hidden')) return;
+    const sheet = backdrop.firstElementChild;
+    if (!sheet) return;
+
+    const vv = window.visualViewport;
+    if (!vv) {
+      sheet.style.maxHeight = '88dvh';
+      sheet.style.marginBottom = '0px';
+      return;
+    }
+
+    const keyboardOffset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+    const availableHeight = Math.max(240, Math.round(vv.height - 16));
+    sheet.style.maxHeight = `${availableHeight}px`;
+    sheet.style.marginBottom = `${keyboardOffset}px`;
+  }
+
+  function resetSheetKeyboardLayout() {
+    const sheet = document.getElementById('addSheetBackdrop')?.firstElementChild;
+    if (!sheet) return;
+    sheet.style.maxHeight = '';
+    sheet.style.marginBottom = '';
+  }
+
   function openAddSheet(targetDate = null, editEntry = null) {
     const dStr = editEntry ? editEntry.d : (targetDate || state.selectedDate);
     state.selectedDate = dStr;
@@ -756,12 +782,17 @@
     }
 
     document.getElementById('addSheetBackdrop').classList.remove('hidden');
+    syncSheetWithKeyboard();
     setTimeout(() => {
-      document.getElementById('amountInput').focus();
-    }, 80);
+      const amtInput = document.getElementById('amountInput');
+      amtInput.focus();
+      syncSheetWithKeyboard();
+      amtInput.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 120);
   }
 
   function closeAddSheet() {
+    resetSheetKeyboardLayout();
     document.getElementById('addSheetBackdrop').classList.add('hidden');
     state.editingId = null;
   }
@@ -829,7 +860,11 @@
     if (keepOpen) {
       document.getElementById('amountInput').value = '';
       document.getElementById('memoInput').value = '';
-      setTimeout(() => document.getElementById('amountInput').focus(), 50);
+      setTimeout(() => {
+        const amtInput = document.getElementById('amountInput');
+        amtInput.focus();
+        syncSheetWithKeyboard();
+      }, 50);
     } else if (state.editingId === null && !document.getElementById('addSheetBackdrop').classList.contains('hidden')) {
       closeAddSheet();
     }
@@ -1029,6 +1064,18 @@
   }
 
   function bindEvents() {
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncSheetWithKeyboard);
+      window.visualViewport.addEventListener('scroll', syncSheetWithKeyboard);
+    }
+
+    document.getElementById('amountInput').addEventListener('focus', () => {
+      setTimeout(() => {
+        syncSheetWithKeyboard();
+        document.getElementById('amountInput').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }, 150);
+    });
+
     document.getElementById('prevMonthBtn').addEventListener('click', () => {
       shiftMonth(-1, 'prev');
     });
