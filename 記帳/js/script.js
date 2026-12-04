@@ -237,6 +237,7 @@
     }
 
     saveToStorage();
+    renderDirectEntryBar();
     renderCategoryChips();
     renderTaxButtons();
     renderCalendar();
@@ -266,6 +267,7 @@
       state.sheetSelectedTax[typeKey] = state.categories[typeKey][0]?.tax ?? 10;
     }
     saveToStorage();
+    renderDirectEntryBar();
     renderCategoryChips();
     renderTaxButtons();
     showToast(`「${name}」を削除しました`);
@@ -343,7 +345,111 @@
 
     renderCalendar(slideDir);
     renderTotalsBar();
+    renderDirectEntryBar();
     if (state.activeTab === 'summary') renderSummary();
+  }
+
+  function renderDirectEntryBar() {
+    const isSales = state.formType === 's';
+    const sBtn = document.getElementById('directTypeSalesBtn');
+    const eBtn = document.getElementById('directTypeExpenseBtn');
+    const amtInp = document.getElementById('directAmountInput');
+    const addBtn = document.getElementById('directAddBtn');
+    const catRow = document.getElementById('directCategoryRow');
+
+    if (isSales) {
+      sBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-emerald-600 text-white';
+      eBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-slate-100 text-slate-600';
+      amtInp.className = 'w-full pl-7 pr-2 py-1.5 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none text-sm font-extrabold text-slate-900 tabular-nums bg-slate-50 focus:bg-white';
+      addBtn.className = 'shrink-0 h-9 px-3.5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center';
+    } else {
+      eBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-rose-600 text-white';
+      sBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-slate-100 text-slate-600';
+      amtInp.className = 'w-full pl-7 pr-2 py-1.5 rounded-xl border-2 border-rose-200 focus:border-rose-500 focus:outline-none text-sm font-extrabold text-slate-900 tabular-nums bg-slate-50 focus:bg-white';
+      addBtn.className = 'shrink-0 h-9 px-3.5 rounded-xl bg-rose-600 active:bg-rose-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center';
+    }
+
+    const list = state.categories[state.formType] || [];
+    if (list.length > 0 && !list.some(item => item.name === getCurrentCategory())) {
+      setCurrentCategory(list[0].name);
+      setCurrentTax(list[0].tax);
+    }
+
+    const activeCat = getCurrentCategory();
+    catRow.innerHTML = '';
+    list.forEach(item => {
+      const active = item.name === activeCat;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = item.name;
+      btn.className = `shrink-0 h-6 px-2 rounded-lg text-[10.5px] font-bold transition flex items-center justify-center ${
+        active
+          ? (isSales ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white')
+          : 'bg-slate-100 text-slate-700 active:bg-slate-200'
+      }`;
+      btn.addEventListener('click', () => {
+        setCurrentCategory(item.name);
+        setCurrentTax(item.tax);
+        renderDirectEntryBar();
+      });
+      catRow.appendChild(btn);
+    });
+  }
+
+  function addDirectAmount() {
+    const amtInp = document.getElementById('directAmountInput');
+    const rawAmt = Number(amtInp.value);
+    if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
+      showToast('1円以上の金額を入力してください');
+      amtInp.focus();
+      return false;
+    }
+
+    const amount = Math.round(rawAmt);
+    const list = state.categories[state.formType] || [];
+    const catName = getCurrentCategory() || (list[0]?.name || (state.formType === 's' ? 'その他売上' : '通信・広告・雑費'));
+    const taxVal = getCurrentTax();
+
+    const parsed = parseDateStr(state.selectedDate);
+    state.currentYear = parsed.y;
+    state.currentMonth = parsed.m;
+
+    state.entries.push({
+      id: `e_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      d: state.selectedDate,
+      t: state.formType,
+      c: catName,
+      a: amount,
+      tx: taxVal,
+      p: '',
+      m: ''
+    });
+
+    state.justAdded = true;
+    saveToStorage();
+    amtInp.value = '';
+    renderCalendar();
+    renderTotalsBar();
+    renderDirectEntryBar();
+    renderSheetSubTotal();
+    renderBackupInfo();
+    if (!document.getElementById('listSheetBackdrop').classList.contains('hidden')) {
+      renderDayListSheet();
+    }
+    showToast(`${state.formType === 's' ? '+' : '-'}${formatYen(amount)} 加算しました`);
+    return true;
+  }
+
+  function syncCalendarViewportLayout() {
+    const viewCal = document.getElementById('viewCalendar');
+    if (!viewCal || viewCal.classList.contains('hidden')) return;
+    const vv = window.visualViewport;
+    if (!vv) {
+      viewCal.style.paddingBottom = '';
+      return;
+    }
+    const kbInset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+    viewCal.style.paddingBottom = kbInset > 0 ? `${Math.max(8, kbInset - 28)}px` : '';
   }
 
   function renderSheetSubTotal() {
@@ -352,10 +458,10 @@
     const subEl = document.getElementById('sheetDaySubTotal');
     if (state.formType === 's') {
       subEl.textContent = `当日売上計: ${formatYen(dayTot.sales)}`;
-      subEl.className = 'text-[10.5px] font-extrabold text-emerald-700 tabular-nums';
+      subEl.className = 'text-[11px] font-extrabold text-emerald-700 tabular-nums';
     } else {
       subEl.textContent = `当日経費計: ${formatYen(dayTot.expense)}`;
-      subEl.className = 'text-[10.5px] font-extrabold text-rose-700 tabular-nums';
+      subEl.className = 'text-[11px] font-extrabold text-rose-700 tabular-nums';
     }
   }
 
@@ -400,18 +506,18 @@
     const delBtn = document.getElementById('dockDeleteLastBtn');
     delBtn.disabled = dayEntries.length === 0;
     delBtn.className = dayEntries.length > 0
-      ? 'px-2 py-2 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold'
-      : 'px-2 py-2 rounded-xl bg-slate-50 text-slate-300 border border-slate-100 text-[11px] font-bold cursor-not-allowed';
+      ? 'px-2 py-1 rounded-lg bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold'
+      : 'px-2 py-1 rounded-lg bg-slate-50 text-slate-300 border border-slate-100 text-[10.5px] font-bold cursor-not-allowed';
 
     const netEl = document.getElementById('dockNetBadge');
     const sign = dayTot.profit > 0 ? '+' : '';
     netEl.textContent = `差引 ${sign}${formatYen(dayTot.profit)}`;
     if (dayTot.profit > 0) {
-      netEl.className = 'text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 tabular-nums shrink-0';
+      netEl.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 tabular-nums shrink-0';
     } else if (dayTot.profit < 0) {
-      netEl.className = 'text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 tabular-nums shrink-0';
+      netEl.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 tabular-nums shrink-0';
     } else {
-      netEl.className = 'text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 tabular-nums shrink-0';
+      netEl.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums shrink-0';
     }
 
     if (state.justAdded) {
@@ -477,15 +583,15 @@
       else if (dow === 6) numColor = 'text-blue-600';
 
       cell.innerHTML = `
-        <div class="flex items-center justify-between px-0.5 h-[13px] leading-[13px]">
-          <span class="text-[11px] font-extrabold tabular-nums ${numColor}">${d}</span>
+        <div class="flex items-center justify-between px-0.5 h-[12px] leading-[12px]">
+          <span class="text-[10.5px] font-extrabold tabular-nums ${numColor}">${d}</span>
           ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>' : ''}
         </div>
         <div class="cal-slot tabular-nums">
-          ${sText ? `<span class="text-[9.5px] font-extrabold text-emerald-600 truncate max-w-full">+${sText}</span>` : ''}
+          ${sText ? `<span class="text-[9px] font-extrabold text-emerald-600 truncate max-w-full">+${sText}</span>` : ''}
         </div>
         <div class="cal-slot tabular-nums">
-          ${eText ? `<span class="text-[9.5px] font-extrabold text-rose-600 truncate max-w-full">-${eText}</span>` : ''}
+          ${eText ? `<span class="text-[9px] font-extrabold text-rose-600 truncate max-w-full">-${eText}</span>` : ''}
         </div>
       `;
 
@@ -623,6 +729,8 @@
     if (tabName === 'calendar') {
       renderCalendar();
       renderTotalsBar();
+      renderDirectEntryBar();
+      syncCalendarViewportLayout();
     } else if (tabName === 'summary') {
       renderSummary();
     } else if (tabName === 'backup') {
@@ -647,7 +755,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = item.name;
-      btn.className = `h-7 px-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center ${
+      btn.className = `h-8 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center ${
         active
           ? (state.formType === 's' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-rose-600 text-white shadow-2xs')
           : 'bg-white text-slate-700 border border-slate-200 active:bg-slate-100'
@@ -655,6 +763,7 @@
       btn.addEventListener('click', () => {
         setCurrentCategory(item.name);
         setCurrentTax(item.tax);
+        renderDirectEntryBar();
         renderCategoryChips();
         renderTaxButtons();
       });
@@ -667,7 +776,7 @@
     document.querySelectorAll('.tax-btn').forEach(btn => {
       const r = Number(btn.dataset.tax);
       const active = r === currentTax;
-      btn.className = `tax-btn px-2 py-0.5 rounded-md text-[10.5px] font-bold ${
+      btn.className = `tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold ${
         active ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'
       }`;
     });
@@ -686,25 +795,25 @@
     const amtInput = document.getElementById('amountInput');
 
     if (isSales) {
-      sBtn.className = 'h-8 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-2xs transition flex items-center justify-center';
-      eBtn.className = 'h-8 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
-      panel.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/40 p-2.5 space-y-2 transition-colors';
+      sBtn.className = 'h-9 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-2xs transition flex items-center justify-center';
+      eBtn.className = 'h-9 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
+      panel.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3 transition-colors';
       badge.textContent = '売上シート（収入加算）';
-      badge.className = 'text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+      badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
       if (!state.editingId) title.textContent = '売上シート';
       catTitle.textContent = '売上 勘定科目';
       amtLabel.textContent = '売上金額（円）';
-      amtInput.className = 'w-full pl-8 pr-3 py-2 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none text-lg font-extrabold text-slate-900 tabular-nums bg-white';
+      amtInput.className = 'w-full pl-9 pr-3 py-2.5 rounded-2xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none text-xl font-extrabold text-slate-900 tabular-nums bg-white';
     } else {
-      eBtn.className = 'h-8 rounded-lg text-xs font-extrabold bg-rose-600 text-white shadow-2xs transition flex items-center justify-center';
-      sBtn.className = 'h-8 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
-      panel.className = 'rounded-2xl border border-rose-200 bg-rose-50/40 p-2.5 space-y-2 transition-colors';
+      eBtn.className = 'h-9 rounded-lg text-xs font-extrabold bg-rose-600 text-white shadow-2xs transition flex items-center justify-center';
+      sBtn.className = 'h-9 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
+      panel.className = 'rounded-2xl border border-rose-200 bg-rose-50/40 p-3 space-y-3 transition-colors';
       badge.textContent = '経費シート（支出加算）';
-      badge.className = 'text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
+      badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
       if (!state.editingId) title.textContent = '経費シート';
       catTitle.textContent = '経費・仕入 勘定科目';
       amtLabel.textContent = '経費・仕入金額（円）';
-      amtInput.className = 'w-full pl-8 pr-3 py-2 rounded-xl border-2 border-rose-200 focus:border-rose-500 focus:outline-none text-lg font-extrabold text-slate-900 tabular-nums bg-white';
+      amtInput.className = 'w-full pl-9 pr-3 py-2.5 rounded-2xl border-2 border-rose-200 focus:border-rose-500 focus:outline-none text-xl font-extrabold text-slate-900 tabular-nums bg-white';
     }
 
     const list = state.categories[t] || [];
@@ -716,35 +825,10 @@
     document.getElementById('inlineCatAddBox').classList.add('hidden');
     document.getElementById('inlineCatEditForm').classList.add('hidden');
     state.inlineEditingCatName = null;
+    renderDirectEntryBar();
     renderSheetSubTotal();
     renderCategoryChips();
     renderTaxButtons();
-  }
-
-  function syncSheetWithKeyboard() {
-    const backdrop = document.getElementById('addSheetBackdrop');
-    if (!backdrop || backdrop.classList.contains('hidden')) return;
-    const sheet = backdrop.firstElementChild;
-    if (!sheet) return;
-
-    const vv = window.visualViewport;
-    if (!vv) {
-      sheet.style.maxHeight = '82dvh';
-      sheet.style.marginBottom = '0px';
-      return;
-    }
-
-    const keyboardOffset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
-    const availableHeight = Math.max(220, Math.round(vv.height - 12));
-    sheet.style.maxHeight = `${availableHeight}px`;
-    sheet.style.marginBottom = `${keyboardOffset}px`;
-  }
-
-  function resetSheetKeyboardLayout() {
-    const sheet = document.getElementById('addSheetBackdrop')?.firstElementChild;
-    if (!sheet) return;
-    sheet.style.maxHeight = '';
-    sheet.style.marginBottom = '';
   }
 
   function openAddSheet(targetDate = null, editEntry = null) {
@@ -782,17 +866,9 @@
     }
 
     document.getElementById('addSheetBackdrop').classList.remove('hidden');
-    syncSheetWithKeyboard();
-    setTimeout(() => {
-      const amtInput = document.getElementById('amountInput');
-      amtInput.focus();
-      syncSheetWithKeyboard();
-      amtInput.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, 120);
   }
 
   function closeAddSheet() {
-    resetSheetKeyboardLayout();
     document.getElementById('addSheetBackdrop').classList.add('hidden');
     state.editingId = null;
   }
@@ -851,7 +927,9 @@
     saveToStorage();
     renderCalendar();
     renderTotalsBar();
+    renderDirectEntryBar();
     renderSheetSubTotal();
+    renderBackupInfo();
 
     if (!document.getElementById('listSheetBackdrop').classList.contains('hidden')) {
       renderDayListSheet();
@@ -860,11 +938,7 @@
     if (keepOpen) {
       document.getElementById('amountInput').value = '';
       document.getElementById('memoInput').value = '';
-      setTimeout(() => {
-        const amtInput = document.getElementById('amountInput');
-        amtInput.focus();
-        syncSheetWithKeyboard();
-      }, 50);
+      document.getElementById('amountInput').focus();
     } else if (state.editingId === null && !document.getElementById('addSheetBackdrop').classList.contains('hidden')) {
       closeAddSheet();
     }
@@ -1063,15 +1137,40 @@
 
   function bindEvents() {
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncSheetWithKeyboard);
-      window.visualViewport.addEventListener('scroll', syncSheetWithKeyboard);
+      window.visualViewport.addEventListener('resize', syncCalendarViewportLayout);
+      window.visualViewport.addEventListener('scroll', syncCalendarViewportLayout);
     }
 
-    document.getElementById('amountInput').addEventListener('focus', () => {
+    document.getElementById('directTypeSalesBtn').addEventListener('click', () => {
+      state.formType = 's';
+      renderDirectEntryBar();
+    });
+
+    document.getElementById('directTypeExpenseBtn').addEventListener('click', () => {
+      state.formType = 'e';
+      renderDirectEntryBar();
+    });
+
+    document.getElementById('directAddBtn').addEventListener('click', () => {
+      addDirectAmount();
+    });
+
+    document.getElementById('directAmountInput').addEventListener('focus', () => {
       setTimeout(() => {
-        syncSheetWithKeyboard();
-        document.getElementById('amountInput').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }, 150);
+        syncCalendarViewportLayout();
+        document.getElementById('inlineDirectEntryCard')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }, 120);
+    });
+
+    document.getElementById('directAmountInput').addEventListener('blur', () => {
+      setTimeout(syncCalendarViewportLayout, 100);
+    });
+
+    document.getElementById('directAmountInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addDirectAmount();
+      }
     });
 
     document.getElementById('prevMonthBtn').addEventListener('click', () => {
@@ -1091,10 +1190,6 @@
     });
 
     document.getElementById('quickAddHeaderBtn').addEventListener('click', () => {
-      openAddSheet(state.selectedDate);
-    });
-
-    document.getElementById('openAddSheetBtn').addEventListener('click', () => {
       openAddSheet(state.selectedDate);
     });
 
@@ -1181,6 +1276,7 @@
         setCurrentTax(added.tax);
         nameInput.value = '';
         document.getElementById('inlineCatAddBox').classList.add('hidden');
+        renderDirectEntryBar();
         renderCategoryChips();
         renderTaxButtons();
         document.getElementById('amountInput').focus();
@@ -1306,6 +1402,7 @@
           renderBackupInfo();
           renderCalendar();
           renderTotalsBar();
+          renderDirectEntryBar();
           showToast(`${state.entries.length}件を復元しました`);
         } catch {
           showToast('JSONの形式が正しくありません');
@@ -1353,5 +1450,6 @@
   bindEvents();
   renderCalendar();
   renderTotalsBar();
+  renderDirectEntryBar();
   renderBackupInfo();
 })();

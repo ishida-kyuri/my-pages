@@ -57,12 +57,12 @@ html, body {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: repeat(6, minmax(0, 1fr));
-  min-height: 168px;
+  min-height: 144px;
 }
 
 .cal-slot {
-  height: 13px;
-  line-height: 13px;
+  height: 12px;
+  line-height: 12px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
