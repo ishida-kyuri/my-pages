@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#f8fafc" />
@@ -277,53 +277,53 @@
     </nav>
 
     <!-- ==================== ボトムシート1: 売上シート / 経費シート 切替記帳フォーム ==================== -->
-    <div id="addSheetBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-[1px] flex items-end justify-center">
-      <div class="w-full max-w-md bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 p-4 space-y-3 max-h-[88dvh] overflow-y-auto" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);">
+    <div id="addSheetBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] flex items-end justify-center">
+      <div class="w-full max-w-md bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 p-3 space-y-2 max-h-[82dvh] overflow-y-auto" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span id="formSheetTitle" class="text-sm font-extrabold text-slate-900">売上シート</span>
             <input id="entryDateInput" type="date" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800 tabular-nums" />
           </div>
-          <button id="closeAddSheetBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 active:bg-slate-200 text-slate-600 font-bold text-sm">✕</button>
+          <button id="closeAddSheetBtn" type="button" class="w-7 h-7 rounded-full bg-slate-100 active:bg-slate-200 text-slate-600 font-bold text-xs">✕</button>
         </div>
 
         <!-- 売上シート / 経費シート 切替 -->
-        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl items-stretch">
-          <button id="typeSalesBtn" type="button" class="h-9 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-2xs transition flex items-center justify-center">売上 (+)</button>
-          <button id="typeExpenseBtn" type="button" class="h-9 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center">経費・仕入 (-)</button>
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl items-stretch">
+          <button id="typeSalesBtn" type="button" class="h-8 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-2xs transition flex items-center justify-center">売上 (+)</button>
+          <button id="typeExpenseBtn" type="button" class="h-8 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center">経費・仕入 (-)</button>
         </div>
 
         <!-- 別シート領域（売上シート / 経費シート で中身・操作が独立） -->
-        <div id="ledgerSheetPanel" class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3 transition-colors">
+        <div id="ledgerSheetPanel" class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-2.5 space-y-2 transition-colors">
           <div class="flex items-center justify-between">
-            <span id="sheetBadgeLabel" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">売上シート（収入加算）</span>
-            <span id="sheetDaySubTotal" class="text-[11px] font-extrabold text-emerald-700 tabular-nums">当日売上計: ¥0</span>
+            <span id="sheetBadgeLabel" class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">売上シート（収入加算）</span>
+            <span id="sheetDaySubTotal" class="text-[10.5px] font-extrabold text-emerald-700 tabular-nums">当日売上計: ¥0</span>
           </div>
 
           <!-- 勘定科目チップ＋選択中の科目に対する追加・変更・削除ボタン -->
           <div>
             <div class="flex items-center justify-between mb-1 gap-1">
               <span id="sheetCatTitle" class="text-[11px] font-bold text-slate-600 shrink-0">売上 勘定科目</span>
-              <div class="flex items-center gap-1.5">
-                <button id="toggleInlineCatAddBtn" type="button" class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-extrabold active:bg-blue-100">＋追加</button>
-                <button id="inlineEditSelectedCatBtn" type="button" class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-extrabold active:bg-amber-100">変更</button>
-                <button id="inlineDeleteSelectedCatBtn" type="button" class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-extrabold active:bg-rose-100">削除</button>
+              <div class="flex items-center gap-1">
+                <button id="toggleInlineCatAddBtn" type="button" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10.5px] font-extrabold active:bg-blue-100">＋追加</button>
+                <button id="inlineEditSelectedCatBtn" type="button" class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-extrabold active:bg-amber-100">変更</button>
+                <button id="inlineDeleteSelectedCatBtn" type="button" class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10.5px] font-extrabold active:bg-rose-100">削除</button>
               </div>
             </div>
 
             <!-- インライン科目追加バー -->
-            <div id="inlineCatAddBox" class="hidden mb-1.5 p-2 rounded-xl bg-blue-50/80 border border-blue-200 flex items-center gap-1.5">
-              <input id="inlineCatNameInput" type="text" placeholder="科目名（例: Uber売上 / ガス代）" class="flex-1 min-w-0 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
-              <select id="inlineCatTaxSelect" class="rounded-lg border border-blue-200 bg-white px-1.5 py-1.5 text-[11px] font-bold text-slate-700">
+            <div id="inlineCatAddBox" class="hidden mb-1.5 p-1.5 rounded-xl bg-blue-50/80 border border-blue-200 flex items-center gap-1.5">
+              <input id="inlineCatNameInput" type="text" placeholder="科目名（例: Uber売上 / ガス代）" class="flex-1 min-w-0 rounded-lg border border-blue-200 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+              <select id="inlineCatTaxSelect" class="rounded-lg border border-blue-200 bg-white px-1.5 py-1 text-[11px] font-bold text-slate-700">
                 <option value="10">10%</option>
                 <option value="8">8%軽減</option>
                 <option value="0">非課税</option>
               </select>
-              <button id="inlineCatSaveBtn" type="button" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-blue-600 active:bg-blue-700 text-white text-xs font-extrabold">登録</button>
+              <button id="inlineCatSaveBtn" type="button" class="shrink-0 px-2 py-1 rounded-lg bg-blue-600 active:bg-blue-700 text-white text-xs font-extrabold">登録</button>
             </div>
 
             <!-- インライン選択科目変更フォーム -->
-            <div id="inlineCatEditForm" class="hidden mb-1.5 p-2 rounded-xl bg-amber-50/90 border border-amber-200 space-y-1.5">
+            <div id="inlineCatEditForm" class="hidden mb-1.5 p-1.5 rounded-xl bg-amber-50/90 border border-amber-200 space-y-1">
               <div class="text-[10.5px] font-extrabold text-amber-900">選択中「<span id="inlineEditingCatNameLabel"></span>」を変更</div>
               <div class="flex items-center gap-1">
                 <input id="inlineCatEditNameInput" type="text" placeholder="新しい科目名" class="flex-1 min-w-0 rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs text-slate-800" />
@@ -332,11 +332,11 @@
                   <option value="8">8%軽減</option>
                   <option value="0">非課税</option>
                 </select>
-                <button id="inlineCatEditSaveBtn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-extrabold">保存</button>
+                <button id="inlineCatEditSaveBtn" type="button" class="shrink-0 px-2 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-extrabold">保存</button>
               </div>
             </div>
 
-            <div id="categoryChips" class="flex flex-wrap content-start gap-1.5 min-h-[100px] max-h-[126px] overflow-y-auto no-scrollbar"></div>
+            <div id="categoryChips" class="flex flex-wrap content-start gap-1 min-h-[58px] max-h-[76px] overflow-y-auto no-scrollbar"></div>
           </div>
 
           <!-- 金額入力 -->
@@ -344,40 +344,40 @@
             <div class="flex items-center justify-between mb-1">
               <label id="amountFieldLabel" for="amountInput" class="text-[11px] font-bold text-slate-600">売上金額（円）</label>
               <div class="flex items-center gap-1">
-                <button data-tax="10" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 text-white">10%</button>
-                <button data-tax="8" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold bg-white text-slate-600 border border-slate-200">8%軽減</button>
-                <button data-tax="0" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold bg-white text-slate-600 border border-slate-200">非課税</button>
+                <button data-tax="10" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-800 text-white">10%</button>
+                <button data-tax="8" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-white text-slate-600 border border-slate-200">8%軽減</button>
+                <button data-tax="0" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-white text-slate-600 border border-slate-200">非課税</button>
               </div>
             </div>
             <div class="relative">
-              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-extrabold text-slate-400">¥</span>
-              <input id="amountInput" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="0" class="w-full pl-9 pr-3 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-xl font-extrabold text-slate-900 tabular-nums bg-white" />
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-base font-extrabold text-slate-400">¥</span>
+              <input id="amountInput" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="0" class="w-full pl-8 pr-3 py-2 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-lg font-extrabold text-slate-900 tabular-nums bg-white" />
             </div>
           </div>
 
           <!-- 取引先・メモ -->
-          <div class="grid grid-cols-2 gap-2">
-            <input id="partnerInput" type="text" placeholder="取引先・仕入先（任意）" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-slate-400" />
-            <input id="memoInput" type="text" placeholder="メモ・摘要（任意）" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-slate-400" />
+          <div class="grid grid-cols-2 gap-1.5">
+            <input id="partnerInput" type="text" placeholder="取引先・仕入先（任意）" class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-slate-400" />
+            <input id="memoInput" type="text" placeholder="メモ・摘要（任意）" class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-slate-400" />
           </div>
         </div>
 
         <!-- 確定ボタン -->
-        <div id="addModeButtons" class="grid grid-cols-2 gap-2 pt-0.5 items-stretch">
-          <button id="saveAndNextBtn" type="button" class="h-11 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
+        <div id="addModeButtons" class="grid grid-cols-2 gap-2 items-stretch">
+          <button id="saveAndNextBtn" type="button" class="h-10 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
             加算して次へ入力
           </button>
-          <button id="saveAndCloseBtn" type="button" class="h-11 px-3 rounded-xl bg-slate-800 active:bg-slate-900 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
+          <button id="saveAndCloseBtn" type="button" class="h-10 px-3 rounded-xl bg-slate-800 active:bg-slate-900 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
             加算して閉じる
           </button>
         </div>
 
         <!-- 編集モード時のボタン（削除ボタンあり） -->
-        <div id="editModeButtons" class="hidden grid-cols-2 gap-2 pt-0.5 items-stretch">
-          <button id="deleteEntryBtn" type="button" class="h-11 px-3 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center justify-center">
+        <div id="editModeButtons" class="hidden grid-cols-2 gap-2 items-stretch">
+          <button id="deleteEntryBtn" type="button" class="h-10 px-3 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center justify-center">
             削除する
           </button>
-          <button id="updateEntryBtn" type="button" class="h-11 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
+          <button id="updateEntryBtn" type="button" class="h-10 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
             更新して保存
           </button>
         </div>

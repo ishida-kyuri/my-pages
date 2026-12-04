@@ -352,10 +352,10 @@
     const subEl = document.getElementById('sheetDaySubTotal');
     if (state.formType === 's') {
       subEl.textContent = `当日売上計: ${formatYen(dayTot.sales)}`;
-      subEl.className = 'text-[11px] font-extrabold text-emerald-700 tabular-nums';
+      subEl.className = 'text-[10.5px] font-extrabold text-emerald-700 tabular-nums';
     } else {
       subEl.textContent = `当日経費計: ${formatYen(dayTot.expense)}`;
-      subEl.className = 'text-[11px] font-extrabold text-rose-700 tabular-nums';
+      subEl.className = 'text-[10.5px] font-extrabold text-rose-700 tabular-nums';
     }
   }
 
@@ -647,7 +647,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = item.name;
-      btn.className = `h-8 px-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center ${
+      btn.className = `h-7 px-2 rounded-lg text-[11px] font-bold transition flex items-center justify-center ${
         active
           ? (state.formType === 's' ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-rose-600 text-white shadow-2xs')
           : 'bg-white text-slate-700 border border-slate-200 active:bg-slate-100'
@@ -667,7 +667,7 @@
     document.querySelectorAll('.tax-btn').forEach(btn => {
       const r = Number(btn.dataset.tax);
       const active = r === currentTax;
-      btn.className = `tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold ${
+      btn.className = `tax-btn px-2 py-0.5 rounded-md text-[10.5px] font-bold ${
         active ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'
       }`;
     });
@@ -686,25 +686,25 @@
     const amtInput = document.getElementById('amountInput');
 
     if (isSales) {
-      sBtn.className = 'h-9 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-2xs transition flex items-center justify-center';
-      eBtn.className = 'h-9 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
-      panel.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3 transition-colors';
+      sBtn.className = 'h-8 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-2xs transition flex items-center justify-center';
+      eBtn.className = 'h-8 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
+      panel.className = 'rounded-2xl border border-emerald-200 bg-emerald-50/40 p-2.5 space-y-2 transition-colors';
       badge.textContent = '売上シート（収入加算）';
-      badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+      badge.className = 'text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
       if (!state.editingId) title.textContent = '売上シート';
       catTitle.textContent = '売上 勘定科目';
       amtLabel.textContent = '売上金額（円）';
-      amtInput.className = 'w-full pl-9 pr-3 py-2.5 rounded-2xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none text-xl font-extrabold text-slate-900 tabular-nums bg-white';
+      amtInput.className = 'w-full pl-8 pr-3 py-2 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none text-lg font-extrabold text-slate-900 tabular-nums bg-white';
     } else {
-      eBtn.className = 'h-9 rounded-lg text-xs font-extrabold bg-rose-600 text-white shadow-2xs transition flex items-center justify-center';
-      sBtn.className = 'h-9 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
-      panel.className = 'rounded-2xl border border-rose-200 bg-rose-50/40 p-3 space-y-3 transition-colors';
+      eBtn.className = 'h-8 rounded-lg text-xs font-extrabold bg-rose-600 text-white shadow-2xs transition flex items-center justify-center';
+      sBtn.className = 'h-8 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center';
+      panel.className = 'rounded-2xl border border-rose-200 bg-rose-50/40 p-2.5 space-y-2 transition-colors';
       badge.textContent = '経費シート（支出加算）';
-      badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
+      badge.className = 'text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800';
       if (!state.editingId) title.textContent = '経費シート';
       catTitle.textContent = '経費・仕入 勘定科目';
       amtLabel.textContent = '経費・仕入金額（円）';
-      amtInput.className = 'w-full pl-9 pr-3 py-2.5 rounded-2xl border-2 border-rose-200 focus:border-rose-500 focus:outline-none text-xl font-extrabold text-slate-900 tabular-nums bg-white';
+      amtInput.className = 'w-full pl-8 pr-3 py-2 rounded-xl border-2 border-rose-200 focus:border-rose-500 focus:outline-none text-lg font-extrabold text-slate-900 tabular-nums bg-white';
     }
 
     const list = state.categories[t] || [];
@@ -729,13 +729,13 @@
 
     const vv = window.visualViewport;
     if (!vv) {
-      sheet.style.maxHeight = '88dvh';
+      sheet.style.maxHeight = '82dvh';
       sheet.style.marginBottom = '0px';
       return;
     }
 
     const keyboardOffset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
-    const availableHeight = Math.max(240, Math.round(vv.height - 16));
+    const availableHeight = Math.max(220, Math.round(vv.height - 12));
     sheet.style.maxHeight = `${availableHeight}px`;
     sheet.style.marginBottom = `${keyboardOffset}px`;
   }
@@ -952,7 +952,6 @@
     const headers = ['日付', '区分', '勘定科目', '金額', '税率区分', '取引先', 'メモ'];
     if (list.length === 0) return [headers];
 
-    // 月（YYYY-MM）ごとにグループ化
     const monthGroups = new Map();
     for (const e of list) {
       const ym = String(e.d || '').slice(0, 7);
@@ -970,7 +969,6 @@
         rows.push(mapEntryToExcelRow(e, isSales));
       }
 
-      // 月が変わるたびに1行分セルを空ける
       if (i < sortedMonths.length - 1) {
         rows.push([]);
       }
