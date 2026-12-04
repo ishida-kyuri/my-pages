@@ -1,0 +1,68 @@
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes pulseAdd {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+.anim-add {
+  animation: pulseAdd 0.25s ease-out;
+}
+
+@keyframes slideFromRight {
+  0% { opacity: 0.45; transform: translateX(22px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slideFromLeft {
+  0% { opacity: 0.45; transform: translateX(-22px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+.anim-slide-next {
+  animation: slideFromRight 0.22s ease-out;
+}
+
+.anim-slide-prev {
+  animation: slideFromLeft 0.22s ease-out;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+
+.cal-slot {
+  height: 13px;
+  line-height: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}

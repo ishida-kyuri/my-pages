@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#f8fafc" />
+  <title>記帳カレンダー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="bg-slate-100 text-slate-800 select-none">
+  <div id="app" class="h-[100dvh] max-w-md mx-auto flex flex-col bg-slate-50 relative overflow-hidden shadow-xl border-x border-slate-200/70">
+
+    <!-- 上部ヘッダー（コンパクト） -->
+    <header class="shrink-0 bg-white border-b border-slate-200 px-3 py-1.5 flex items-center justify-between" style="padding-top: calc(env(safe-area-inset-top, 0px) + 6px);">
+      <div class="flex items-center gap-1.5">
+        <button id="prevMonthBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-100 active:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-sm" aria-label="前の月">‹</button>
+        <button id="monthPickerJump" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 active:bg-slate-200 font-extrabold text-sm text-slate-900 tabular-nums flex items-center gap-1">
+          <span id="headerMonthLabel">2026年12月</span>
+        </button>
+        <button id="nextMonthBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-100 active:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-sm" aria-label="次の月">›</button>
+      </div>
+
+      <div id="calendarHeaderActions" class="flex items-center gap-1.5">
+        <button id="todayBtn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 active:bg-amber-200 text-xs font-bold">今日</button>
+        <button id="quickAddHeaderBtn" type="button" class="px-3 py-1 rounded-lg bg-emerald-600 text-white active:bg-emerald-700 text-xs font-bold shadow-sm">＋ 記帳</button>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ領域（タブ切替） -->
+    <main class="flex-1 min-h-0 flex flex-col overflow-hidden">
+
+      <!-- ==================== タブ1: カレンダー記帳（1画面完結） ==================== -->
+      <section id="viewCalendar" class="flex-1 min-h-0 flex flex-col px-2 pt-1.5 pb-1.5 gap-1.5 overflow-hidden">
+
+        <!-- 3段リアルタイム加算バー（日・月・年：高さ・行間隔を統一） -->
+        <div id="totalsBar" class="shrink-0 grid grid-cols-3 gap-1.5 items-stretch">
+          <!-- 選択日 -->
+          <div class="bg-white rounded-xl border border-slate-200 px-2 py-1.5 shadow-2xs flex flex-col justify-between min-h-[54px]">
+            <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 leading-none">
+              <span id="barDayLabel">12/4(金)</span>
+              <span id="barDayCount" class="text-slate-400 tabular-nums">0件</span>
+            </div>
+            <div class="space-y-0.5 mt-1">
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-emerald-600 tabular-nums leading-tight">
+                <span class="text-[9.5px] font-bold text-emerald-700/80">売</span>
+                <span>+<span id="barDaySales">0</span></span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-rose-600 tabular-nums leading-tight">
+                <span class="text-[9.5px] font-bold text-rose-700/80">経</span>
+                <span>-<span id="barDayExp">0</span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 選択月 -->
+          <div class="bg-white rounded-xl border border-slate-200 px-2 py-1.5 shadow-2xs flex flex-col justify-between min-h-[54px]">
+            <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 leading-none">
+              <span id="barMonthLabel">12月計</span>
+              <span id="barMonthProfit" class="text-[10px] font-extrabold tabular-nums">±0</span>
+            </div>
+            <div class="space-y-0.5 mt-1">
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-emerald-600 tabular-nums leading-tight">
+                <span class="text-[9.5px] font-bold text-emerald-700/80">売</span>
+                <span id="barMonthSales">0</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-rose-600 tabular-nums leading-tight">
+                <span class="text-[9.5px] font-bold text-rose-700/80">経</span>
+                <span id="barMonthExp">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 選択年 -->
+          <div class="bg-white rounded-xl border border-slate-200 px-2 py-1.5 shadow-2xs flex flex-col justify-between min-h-[54px]">
+            <div class="flex items-center justify-between text-[10px] font-bold text-slate-500 leading-none">
+              <span id="barYearLabel">2026年計</span>
+              <span id="barYearProfit" class="text-[10px] font-extrabold tabular-nums">±0</span>
+            </div>
+            <div class="space-y-0.5 mt-1">
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-emerald-600 tabular-nums leading-tight">
+                <span class="text-[9.5px] font-bold text-emerald-700/80">売</span>
+                <span id="barYearSales">0</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-rose-600 tabular-nums leading-tight">
+                <span class="text-[9.5px] font-bold text-rose-700/80">経</span>
+                <span id="barYearExp">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 月間カレンダー本体（左右スワイプで月移動） -->
+        <div id="calendarCard" class="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 p-1.5 flex flex-col overflow-hidden shadow-2xs touch-pan-y">
+          <!-- 曜日ヘッダー -->
+          <div class="shrink-0 grid grid-cols-7 text-center text-[11px] font-bold pb-0.5 border-b border-slate-100">
+            <div class="text-rose-500">日</div>
+            <div class="text-slate-600">月</div>
+            <div class="text-slate-600">火</div>
+            <div class="text-slate-600">水</div>
+            <div class="text-slate-600">木</div>
+            <div class="text-slate-600">金</div>
+            <div class="text-blue-500">土</div>
+          </div>
+
+          <!-- 6週グリッド -->
+          <div id="calendarGrid" class="flex-1 min-h-0 cal-grid gap-0.5 pt-0.5"></div>
+        </div>
+
+        <!-- 選択日のアクションドック -->
+        <div class="shrink-0 bg-white rounded-2xl border border-slate-200 px-2 py-1.5 flex items-center justify-between gap-1.5 shadow-2xs">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1">
+              <span id="dockDateTitle" class="text-[11px] font-extrabold text-slate-900 tabular-nums truncate">2026年12月4日(金)</span>
+              <span id="dockNetBadge" class="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 tabular-nums shrink-0">差引 ¥0</span>
+            </div>
+            <div class="text-[10.5px] text-slate-500 truncate tabular-nums">
+              売 <span id="dockSales" class="font-bold text-emerald-600">¥0</span> ／ 経 <span id="dockExp" class="font-bold text-rose-600">¥0</span>
+            </div>
+          </div>
+
+          <div class="shrink-0 flex items-center gap-1">
+            <button id="openListSheetBtn" type="button" class="px-2 py-2 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 text-[11px] font-bold tabular-nums">
+              明細(<span id="dockCount">0</span>)
+            </button>
+            <button id="dockDeleteLastBtn" type="button" class="px-2 py-2 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold">
+              削除
+            </button>
+            <button id="openAddSheetBtn" type="button" class="px-2.5 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-[11px] font-bold shadow-xs">
+              ＋ 加算
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== タブ2: 月・年 集計レポート ==================== -->
+      <section id="viewSummary" class="hidden flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 space-y-3">
+        <!-- 月次サマリーカード -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900" id="sumMonthTitle">2026年12月 月次集計</h2>
+            <span id="sumMonthDiffPrev" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">前月比 -</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center items-stretch">
+            <div class="bg-emerald-50/80 border border-emerald-100 rounded-xl p-2 flex flex-col justify-between min-h-[58px]">
+              <div class="text-[10px] font-bold text-emerald-700 leading-none">月間売上</div>
+              <div id="sumMonthSales" class="text-sm font-extrabold text-emerald-700 tabular-nums leading-tight">¥0</div>
+            </div>
+            <div class="bg-rose-50/80 border border-rose-100 rounded-xl p-2 flex flex-col justify-between min-h-[58px]">
+              <div class="text-[10px] font-bold text-rose-700 leading-none">月間経費・仕入</div>
+              <div id="sumMonthExp" class="text-sm font-extrabold text-rose-700 tabular-nums leading-tight">¥0</div>
+            </div>
+            <div class="bg-slate-100 border border-slate-200 rounded-xl p-2 flex flex-col justify-between min-h-[58px]">
+              <div class="text-[10px] font-bold text-slate-600 leading-none">月間差引</div>
+              <div id="sumMonthProfit" class="text-sm font-extrabold text-slate-900 tabular-nums leading-tight">¥0</div>
+            </div>
+          </div>
+
+          <!-- 税率別内訳（8% / 10% / 非課税） -->
+          <div class="pt-1 border-t border-slate-100">
+            <div class="text-[11px] font-bold text-slate-500 mb-1.5">消費税区分別（当月）</div>
+            <div id="sumTaxBreakdown" class="grid grid-cols-3 gap-1.5 text-[11px] tabular-nums items-stretch"></div>
+          </div>
+
+          <!-- 当月 勘定科目別 -->
+          <div class="pt-1 border-t border-slate-100">
+            <div class="text-[11px] font-bold text-slate-500 mb-1.5">勘定科目別内訳（当月）</div>
+            <div id="sumMonthCategories" class="space-y-1 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- 年間サマリーカード -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900" id="sumYearTitle">2026年 年間集計</h2>
+            <span class="text-[11px] font-bold text-slate-400">1月〜12月</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center items-stretch">
+            <div class="bg-emerald-50/80 border border-emerald-100 rounded-xl p-2 flex flex-col justify-between min-h-[58px]">
+              <div class="text-[10px] font-bold text-emerald-700 leading-none">年間売上</div>
+              <div id="sumYearSales" class="text-sm font-extrabold text-emerald-700 tabular-nums leading-tight">¥0</div>
+            </div>
+            <div class="bg-rose-50/80 border border-rose-100 rounded-xl p-2 flex flex-col justify-between min-h-[58px]">
+              <div class="text-[10px] font-bold text-rose-700 leading-none">年間経費・仕入</div>
+              <div id="sumYearExp" class="text-sm font-extrabold text-rose-700 tabular-nums leading-tight">¥0</div>
+            </div>
+            <div class="bg-slate-100 border border-slate-200 rounded-xl p-2 flex flex-col justify-between min-h-[58px]">
+              <div class="text-[10px] font-bold text-slate-600 leading-none">年間差引</div>
+              <div id="sumYearProfit" class="text-sm font-extrabold text-slate-900 tabular-nums leading-tight">¥0</div>
+            </div>
+          </div>
+
+          <!-- 1月〜12月 月別推移テーブル -->
+          <div class="pt-1">
+            <div class="text-[11px] font-bold text-slate-500 mb-1.5">月別推移表（タップでその月へ移動）</div>
+            <div class="overflow-hidden rounded-xl border border-slate-200">
+              <table class="w-full text-[11px] tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-1.5 px-2 text-left font-bold">月</th>
+                    <th class="py-1.5 px-1.5 text-right font-bold text-emerald-700">売上</th>
+                    <th class="py-1.5 px-1.5 text-right font-bold text-rose-700">経費</th>
+                    <th class="py-1.5 px-2 text-right font-bold text-slate-700">差引</th>
+                  </tr>
+                </thead>
+                <tbody id="annualTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 年間 勘定科目別合計 -->
+          <div class="pt-1 border-t border-slate-100">
+            <div class="text-[11px] font-bold text-slate-500 mb-1.5">年間 勘定科目別合計</div>
+            <div id="sumYearCategories" class="space-y-1 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== タブ3: 保存（Excel別シート出力・JSONバックアップ・データ管理） ==================== -->
+      <section id="viewBackup" class="hidden flex-1 min-h-0 overflow-y-auto no-scrollbar p-3 space-y-3">
+        <!-- Excel（売り上げ・経費 別シート）出力 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+          <h2 class="text-sm font-extrabold text-slate-900">Excel出力（「売り上げ」「経費」別シート）</h2>
+          <p class="text-xs text-slate-500">1つのExcelファイル内に「売り上げ」と「経費」のシートタブが分かれて出力されます。</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="exportMonthCsvBtn" type="button" class="py-2.5 px-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold">選択月Excel</button>
+            <button id="exportYearCsvBtn" type="button" class="py-2.5 px-2 rounded-xl bg-slate-800 active:bg-slate-900 text-white text-xs font-bold">選択年Excel</button>
+            <button id="exportAllCsvBtn" type="button" class="py-2.5 px-2 rounded-xl bg-slate-200 active:bg-slate-300 text-slate-800 text-xs font-bold">全期間Excel</button>
+          </div>
+        </div>
+
+        <!-- JSONバックアップ・復元 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">データバックアップ（JSON）</h2>
+            <span id="totalRecordBadge" class="text-[11px] font-bold text-slate-500 tabular-nums">登録 0件</span>
+          </div>
+          <p class="text-xs text-slate-500">機種変更やブラウザの履歴削除に備えて、バックアップをコピーまたは保存できます（勘定科目の設定も含まれます）。</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="copyJsonBtn" type="button" class="py-2.5 px-3 rounded-xl bg-blue-600 active:bg-blue-700 text-white text-xs font-bold">バックアップをコピー</button>
+            <button id="downloadJsonBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-800 text-xs font-bold border border-slate-200">JSONファイル保存</button>
+          </div>
+          <textarea id="jsonIoArea" rows="3" placeholder="ここにバックアップJSONを貼り付けて「復元」を押すとデータを戻せます" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          <button id="importJsonBtn" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 active:bg-amber-600 text-white text-xs font-bold">貼り付けたJSONから復元</button>
+        </div>
+
+        <!-- サンプル・リセット -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-2">
+          <h2 class="text-sm font-extrabold text-slate-900">データ管理</h2>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="loadSampleBtn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200">飲食店サンプル投入</button>
+            <button id="clearAllBtn" type="button" class="py-2.5 px-3 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200">全データ削除</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 下部ナビゲーションタブ（コンパクト） -->
+    <nav class="shrink-0 bg-white border-t border-slate-200 grid grid-cols-3 text-center" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);">
+      <button data-tab="calendar" type="button" class="tab-btn py-2 flex flex-col items-center justify-center gap-0.5 text-emerald-700 font-extrabold">
+        <span class="text-sm leading-none">📅</span>
+        <span class="text-[11px]">カレンダー</span>
+      </button>
+      <button data-tab="summary" type="button" class="tab-btn py-2 flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold">
+        <span class="text-sm leading-none">📊</span>
+        <span class="text-[11px]">月・年集計</span>
+      </button>
+      <button data-tab="backup" type="button" class="tab-btn py-2 flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold">
+        <span class="text-sm leading-none">💾</span>
+        <span class="text-[11px]">保存</span>
+      </button>
+    </nav>
+
+    <!-- ==================== ボトムシート1: 売上シート / 経費シート 切替記帳フォーム ==================== -->
+    <div id="addSheetBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-[1px] flex items-end justify-center">
+      <div class="w-full max-w-md bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 p-4 space-y-3 max-h-[88dvh] overflow-y-auto" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span id="formSheetTitle" class="text-sm font-extrabold text-slate-900">売上シート</span>
+            <input id="entryDateInput" type="date" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800 tabular-nums" />
+          </div>
+          <button id="closeAddSheetBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 active:bg-slate-200 text-slate-600 font-bold text-sm">✕</button>
+        </div>
+
+        <!-- 売上シート / 経費シート 切替 -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl items-stretch">
+          <button id="typeSalesBtn" type="button" class="h-9 rounded-lg text-xs font-extrabold bg-emerald-600 text-white shadow-2xs transition flex items-center justify-center">売上 (+)</button>
+          <button id="typeExpenseBtn" type="button" class="h-9 rounded-lg text-xs font-extrabold text-slate-600 transition flex items-center justify-center">経費・仕入 (-)</button>
+        </div>
+
+        <!-- 別シート領域（売上シート / 経費シート で中身・操作が独立） -->
+        <div id="ledgerSheetPanel" class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3 transition-colors">
+          <div class="flex items-center justify-between">
+            <span id="sheetBadgeLabel" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">売上シート（収入加算）</span>
+            <span id="sheetDaySubTotal" class="text-[11px] font-extrabold text-emerald-700 tabular-nums">当日売上計: ¥0</span>
+          </div>
+
+          <!-- 勘定科目チップ＋選択中の科目に対する追加・変更・削除ボタン -->
+          <div>
+            <div class="flex items-center justify-between mb-1 gap-1">
+              <span id="sheetCatTitle" class="text-[11px] font-bold text-slate-600 shrink-0">売上 勘定科目</span>
+              <div class="flex items-center gap-1.5">
+                <button id="toggleInlineCatAddBtn" type="button" class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-extrabold active:bg-blue-100">＋追加</button>
+                <button id="inlineEditSelectedCatBtn" type="button" class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-extrabold active:bg-amber-100">変更</button>
+                <button id="inlineDeleteSelectedCatBtn" type="button" class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-extrabold active:bg-rose-100">削除</button>
+              </div>
+            </div>
+
+            <!-- インライン科目追加バー -->
+            <div id="inlineCatAddBox" class="hidden mb-1.5 p-2 rounded-xl bg-blue-50/80 border border-blue-200 flex items-center gap-1.5">
+              <input id="inlineCatNameInput" type="text" placeholder="科目名（例: Uber売上 / ガス代）" class="flex-1 min-w-0 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+              <select id="inlineCatTaxSelect" class="rounded-lg border border-blue-200 bg-white px-1.5 py-1.5 text-[11px] font-bold text-slate-700">
+                <option value="10">10%</option>
+                <option value="8">8%軽減</option>
+                <option value="0">非課税</option>
+              </select>
+              <button id="inlineCatSaveBtn" type="button" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-blue-600 active:bg-blue-700 text-white text-xs font-extrabold">登録</button>
+            </div>
+
+            <!-- インライン選択科目変更フォーム -->
+            <div id="inlineCatEditForm" class="hidden mb-1.5 p-2 rounded-xl bg-amber-50/90 border border-amber-200 space-y-1.5">
+              <div class="text-[10.5px] font-extrabold text-amber-900">選択中「<span id="inlineEditingCatNameLabel"></span>」を変更</div>
+              <div class="flex items-center gap-1">
+                <input id="inlineCatEditNameInput" type="text" placeholder="新しい科目名" class="flex-1 min-w-0 rounded-lg border border-amber-300 bg-white px-2 py-1 text-xs text-slate-800" />
+                <select id="inlineCatEditTaxSelect" class="rounded-lg border border-amber-300 bg-white px-1.5 py-1 text-[11px] font-bold text-slate-700">
+                  <option value="10">10%</option>
+                  <option value="8">8%軽減</option>
+                  <option value="0">非課税</option>
+                </select>
+                <button id="inlineCatEditSaveBtn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-extrabold">保存</button>
+              </div>
+            </div>
+
+            <div id="categoryChips" class="flex flex-wrap content-start gap-1.5 min-h-[100px] max-h-[126px] overflow-y-auto no-scrollbar"></div>
+          </div>
+
+          <!-- 金額入力 -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label id="amountFieldLabel" for="amountInput" class="text-[11px] font-bold text-slate-600">売上金額（円）</label>
+              <div class="flex items-center gap-1">
+                <button data-tax="10" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 text-white">10%</button>
+                <button data-tax="8" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold bg-white text-slate-600 border border-slate-200">8%軽減</button>
+                <button data-tax="0" type="button" class="tax-btn px-2 py-0.5 rounded-md text-[11px] font-bold bg-white text-slate-600 border border-slate-200">非課税</button>
+              </div>
+            </div>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-extrabold text-slate-400">¥</span>
+              <input id="amountInput" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="0" class="w-full pl-9 pr-3 py-2.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-xl font-extrabold text-slate-900 tabular-nums bg-white" />
+            </div>
+          </div>
+
+          <!-- 取引先・メモ -->
+          <div class="grid grid-cols-2 gap-2">
+            <input id="partnerInput" type="text" placeholder="取引先・仕入先（任意）" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-slate-400" />
+            <input id="memoInput" type="text" placeholder="メモ・摘要（任意）" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-slate-400" />
+          </div>
+        </div>
+
+        <!-- 確定ボタン -->
+        <div id="addModeButtons" class="grid grid-cols-2 gap-2 pt-0.5 items-stretch">
+          <button id="saveAndNextBtn" type="button" class="h-11 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
+            加算して次へ入力
+          </button>
+          <button id="saveAndCloseBtn" type="button" class="h-11 px-3 rounded-xl bg-slate-800 active:bg-slate-900 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
+            加算して閉じる
+          </button>
+        </div>
+
+        <!-- 編集モード時のボタン（削除ボタンあり） -->
+        <div id="editModeButtons" class="hidden grid-cols-2 gap-2 pt-0.5 items-stretch">
+          <button id="deleteEntryBtn" type="button" class="h-11 px-3 rounded-xl bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center justify-center">
+            削除する
+          </button>
+          <button id="updateEntryBtn" type="button" class="h-11 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center">
+            更新して保存
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ボトムシート2: 選択日の明細一覧 ==================== -->
+    <div id="listSheetBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-[1px] flex items-end justify-center">
+      <div class="w-full max-w-md bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 p-4 space-y-2.5 max-h-[75dvh] flex flex-col" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);">
+        <div class="shrink-0 flex items-center justify-between">
+          <div>
+            <h3 id="listSheetTitle" class="text-sm font-extrabold text-slate-900 tabular-nums">2026年12月4日の明細</h3>
+            <p id="listSheetSummary" class="text-[11px] text-slate-500 tabular-nums">売上 ¥0 ／ 経費 ¥0</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="listAddMoreBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">＋ 追加</button>
+            <button id="closeListSheetBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold text-sm">✕</button>
+          </div>
+        </div>
+
+        <div id="dayEntriesContainer" class="flex-1 min-h-0 overflow-y-auto no-scrollbar divide-y divide-slate-100 border-t border-slate-100"></div>
+      </div>
+    </div>
+
+    <!-- カスタム確認モーダル -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-white rounded-2xl p-4 shadow-xl space-y-3">
+        <div id="confirmMessage" class="text-xs font-bold text-slate-800 leading-relaxed">本当に実行しますか？</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="confirmCancelBtn" type="button" class="py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">キャンセル</button>
+          <button id="confirmOkBtn" type="button" class="py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">実行する</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toastBanner" class="pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 bg-slate-900/90 text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-lg whitespace-nowrap">
+      保存しました
+    </div>
+  </div>
+
+  <script src="./js/script.js"></script>
+</body>
+</html>
