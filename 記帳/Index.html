@@ -111,7 +111,7 @@
         </div>
 
         <!-- カレンダー画面内・直接入力＆加算パネル（カレンダーを隠さず入力可能） -->
-        <div id="inlineDirectEntryCard" class="shrink-0 bg-white rounded-2xl border border-slate-200 p-2 space-y-1.5 shadow-2xs">
+        <div id="inlineDirectEntryCard" class="shrink-0 bg-white rounded-2xl border border-slate-200 p-1.5 space-y-1 shadow-2xs">
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1 min-w-0">
               <span id="dockDateTitle" class="text-[11px] font-extrabold text-slate-900 tabular-nums truncate">2026年12月4日(金)</span>
@@ -124,7 +124,7 @@
           </div>
 
           <!-- 科目選択（横スクロール・1行で省スペース） -->
-          <div id="directCategoryRow" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5"></div>
+          <div id="directCategoryRow" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
 
           <!-- 金額入力＋即加算ボタン -->
           <div class="flex items-center gap-1.5">
@@ -132,7 +132,7 @@
               <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-slate-400">¥</span>
               <input id="directAmountInput" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="金額を入力" class="w-full pl-7 pr-2 py-1.5 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none text-sm font-extrabold text-slate-900 tabular-nums bg-slate-50 focus:bg-white" />
             </div>
-            <button id="directAddBtn" type="button" class="shrink-0 h-9 px-3.5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center">
+            <button id="directAddBtn" type="button" class="shrink-0 h-8 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center">
               ＋ 加算
             </button>
           </div>
@@ -143,10 +143,10 @@
               売 <span id="dockSales" class="font-bold text-emerald-600">¥0</span> ／ 経 <span id="dockExp" class="font-bold text-rose-600">¥0</span>
             </div>
             <div class="shrink-0 flex items-center gap-1">
-              <button id="openListSheetBtn" type="button" class="px-2 py-1 rounded-lg bg-slate-100 active:bg-slate-200 text-slate-800 text-[10.5px] font-bold">
+              <button id="openListSheetBtn" type="button" class="px-2 py-0.5 rounded-lg bg-slate-100 active:bg-slate-200 text-slate-800 text-[10.5px] font-bold">
                 明細(<span id="dockCount">0</span>)
               </button>
-              <button id="dockDeleteLastBtn" type="button" class="px-2 py-1 rounded-lg bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold">
+              <button id="dockDeleteLastBtn" type="button" class="px-2 py-0.5 rounded-lg bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold">
                 削除
               </button>
             </div>

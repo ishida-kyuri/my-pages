@@ -361,12 +361,12 @@
       sBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-emerald-600 text-white';
       eBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-slate-100 text-slate-600';
       amtInp.className = 'w-full pl-7 pr-2 py-1.5 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none text-sm font-extrabold text-slate-900 tabular-nums bg-slate-50 focus:bg-white';
-      addBtn.className = 'shrink-0 h-9 px-3.5 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center';
+      addBtn.className = 'shrink-0 h-8 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center';
     } else {
       eBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-rose-600 text-white';
       sBtn.className = 'px-2 py-0.5 rounded-md text-[10.5px] font-extrabold bg-slate-100 text-slate-600';
       amtInp.className = 'w-full pl-7 pr-2 py-1.5 rounded-xl border-2 border-rose-200 focus:border-rose-500 focus:outline-none text-sm font-extrabold text-slate-900 tabular-nums bg-slate-50 focus:bg-white';
-      addBtn.className = 'shrink-0 h-9 px-3.5 rounded-xl bg-rose-600 active:bg-rose-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center';
+      addBtn.className = 'shrink-0 h-8 px-3 rounded-xl bg-rose-600 active:bg-rose-700 text-white text-xs font-extrabold shadow-xs flex items-center justify-center';
     }
 
     const list = state.categories[state.formType] || [];
@@ -442,14 +442,8 @@
 
   function syncCalendarViewportLayout() {
     const viewCal = document.getElementById('viewCalendar');
-    if (!viewCal || viewCal.classList.contains('hidden')) return;
-    const vv = window.visualViewport;
-    if (!vv) {
-      viewCal.style.paddingBottom = '';
-      return;
-    }
-    const kbInset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
-    viewCal.style.paddingBottom = kbInset > 0 ? `${Math.max(8, kbInset - 28)}px` : '';
+    if (!viewCal) return;
+    viewCal.style.paddingBottom = '';
   }
 
   function renderSheetSubTotal() {
@@ -506,8 +500,8 @@
     const delBtn = document.getElementById('dockDeleteLastBtn');
     delBtn.disabled = dayEntries.length === 0;
     delBtn.className = dayEntries.length > 0
-      ? 'px-2 py-1 rounded-lg bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold'
-      : 'px-2 py-1 rounded-lg bg-slate-50 text-slate-300 border border-slate-100 text-[10.5px] font-bold cursor-not-allowed';
+      ? 'px-2 py-0.5 rounded-lg bg-rose-50 active:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold'
+      : 'px-2 py-0.5 rounded-lg bg-slate-50 text-slate-300 border border-slate-100 text-[10.5px] font-bold cursor-not-allowed';
 
     const netEl = document.getElementById('dockNetBadge');
     const sign = dayTot.profit > 0 ? '+' : '';
