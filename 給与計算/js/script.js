@@ -349,17 +349,24 @@ function parseDurMin(raw){
     return isNaN(n)?0:Math.max(0,n);
 }
 
-function calcDay(ent,rate,stepMin=10){
-    if(!ent||!ent.start||!ent.end)return{valid:false,workMin:0,overMin:0,nightMin:0,amount:0};
-    const st=toMin(ent.start);let en=toMin(ent.end);if(st===null||en===null)return{valid:false,workMin:0,overMin:0,nightMin:0,amount:0};
-    if(en<=st)en+=1440;
-    const step=normalizeStepMin(stepMin);
-    const span=en-st,brk=Math.max(0,+ent.breakMin||0),work=Math.floor(Math.max(0,span-brk)/step)*step;
-    if(work<=0)return{valid:false,workMin:0,overMin:0,nightMin:0,amount:0};
-    let rn=0;"0-300,1320-1740,2760-3180".split(",").forEach(t=>{const b=t.split("-").map(Number),x=Math.max(st,b.at(0)),z=Math.min(en,b.at(1));if(z>x)rn+=z-x;});
-    const rd=Math.max(0,span-rn),nMin=Math.min(work,Math.floor(Math.max(0,rn-Math.max(0,brk-rd))/step)*step),oMin=Math.max(0,work-480);
-    const amt=Math.ceil(Number(((work/60)*rate+(oMin/60)*rate*.25+(nMin/60)*rate*.25).toFixed(6)));
-    return{valid:true,workMin:work,overMin:oMin,nightMin:nMin,amount:amt};
+function calcDay(ent, rate, stepMin = 10) {
+    if (!ent || !ent.start || !ent.end) return { valid: false, workMin: 0, overMin: 0, nightMin: 0, amount: 0 };
+    const st = toMin(ent.start);
+    let en = toMin(ent.end);
+    if (st === null || en === null) return { valid: false, workMin: 0, overMin: 0, nightMin: 0, amount: 0 };
+    if (en <= st) en += 1440;
+    const step = normalizeStepMin(stepMin);
+    const span = en - st, brk = Math.max(0, +ent.breakMin || 0), work = Math.floor(Math.max(0, span - brk) / step) * step;
+    if (work <= 0) return { valid: false, workMin: 0, overMin: 0, nightMin: 0, amount: 0 };
+    let rn = 0;
+    "0-300,1320-1740,2760-3180".split(",").forEach(t => {
+        const b = t.split("-").map(Number), x = Math.max(st, b.at(0)), z = Math.min(en, b.at(1));
+        if (z > x) rn += z - x;
+    });
+    const nMin = Math.min(work, Math.floor(rn / step) * step);
+    const oMin = Math.max(0, work - 480);
+    const amt = Math.ceil(Number(((work / 60) * rate + (oMin / 60) * rate * .25 + (nMin / 60) * rate * .25).toFixed(6)));
+    return { valid: true, workMin: work, overMin: oMin, nightMin: nMin, amount: amt };
 }
 
 function calcAuto(b){
