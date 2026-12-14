@@ -1028,7 +1028,7 @@ function buildPanel(sum){
     if(actPanel==="breakdown"){
         const tw=el("div","border border-slate-200/80 rounded-xl overflow-hidden"),tb=el("table","w-full table-fixed border-collapse text-slate-900 tabular-nums");
         const th=el("thead"),thr=el("tr","bg-slate-100 border-b border-slate-200 text-slate-600 font-bold");thr.style.fontSize="9.5px";
-        [["区分","w-[14%] text-left px-1"],["内訳","w-[9%] text-center px-0.5"],["活動時間","w-[17%] text-right px-0.5"],["活動外時間","w-[18%] text-right px-0.5"],["夜間活動時間","w-[21%] text-right px-0.5"],["調整前合計","w-[21%] text-right px-1"]].forEach(([t,c])=>thr.append(el("th",`py-1.5 whitespace-nowrap ${c}`,t)));
+        [["区分","w-[14%] text-left px-1"],["内訳","w-[9%] text-center px-0.5"],["勤務時間","w-[17%] text-right px-0.5"],["時間外","w-[18%] text-right px-0.5"],["深夜","w-[21%] text-right px-0.5"],["調整前合計","w-[21%] text-right px-1"]].forEach(([t,c])=>thr.append(el("th",`py-1.5 whitespace-nowrap ${c}`,t)));
         th.append(thr);const body=el("tbody");body.style.fontSize="10.5px";
         [sum.cats.weekday,sum.cats.holiday,sum.cats.special].forEach(r=>{
             const tr=el("tr","border-b border-slate-100");
@@ -1041,7 +1041,7 @@ function buildPanel(sum){
         body.append(ftr);tb.append(th,body);tw.append(tb);
         const sBox=el("div","bg-slate-50/90 border border-slate-200/80 rounded-xl p-2.5 flex flex-col gap-1 text-xs tabular-nums");
         const addL=(l,v,cls="text-slate-700",topB=false)=>{const r=el("div",`flex items-center justify-between ${cls} ${topB?"pt-1 mt-0.5 border-t border-slate-200/80":""}`);r.append(el("span","",l),el("span","font-bold",v));sBox.append(r);};
-        addL("活動外時間計:",fmtM(sum.to),"text-slate-600");addL("夜間活動時間計:",fmtM(sum.tn),"text-slate-600");addL("調整前合計:",sum.pre.toLocaleString(),"text-slate-700",true);
+        addL("時間外合計:",fmtM(sum.to),"text-slate-600");addL("深 夜 合 計  :",fmtM(sum.tn),"text-slate-600");addL("調整前合計:",sum.pre.toLocaleString(),"text-slate-700",true);
         appState.deductions.filter(d=>+d.amount>0).forEach(d=>addL(`${d.name}:`, "-"+(+d.amount).toLocaleString(),"text-rose-600 font-medium"));
         addL("基準対象額:",sum.base.toLocaleString(),"text-slate-700");
         addL(`適用率 (${appState.rateMode==="auto"?`自動連動: ${sum.pct.toFixed(2)}%`:`固定: ${sum.pct.toFixed(1)}%`}):`,"-"+sum.rDed.toLocaleString(),"text-rose-600 font-medium");
